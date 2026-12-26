@@ -118,6 +118,9 @@ function typeLabel(type) {
   if (t===1700 || t===1702) return 'Sonstiger Verkehr';
   return 'Verkehrsmittel ' + t;
 }
+function modeOf(type){const t=Number(type);
+  if(isBus(t))return 'bus'; if(t===0||t===5||(t>=900&&t<=906))return 'tram'; if(t===1||t===12||(t>=400&&t<=405))return 'metro';
+  if(t===2||(t>=100&&t<=117)||(t>=300&&t<400))return 'train'; if(t===4||t===1000||t===1200)return 'ferry'; return 'other';}
 function isBus(type) {
   const t=Number(type);
   return t===3 || t===11 || t===800 || (t>=700 && t<=714) || t===716;
@@ -625,7 +628,8 @@ async function search(options) {
     if(!destinationStops.size)throw new Error('Zielhaltestelle nicht gefunden. Bitte einen Vorschlag aus der Liste auswählen.');}
   if (endSeconds<=startSeconds) throw new Error('Die späteste Endzeit muss nach der Startzeit liegen.');
   const excluded=new Set(options.excluded||[]);
-  const activeLineSet=new Set(net.lines.filter(l=>(options.includeRail || isBus(l.type)) && !excluded.has(l.key)).map(l=>l.key));
+  const modes=new Set(options.modes?.length?options.modes:['bus']);
+  const activeLineSet=new Set(net.lines.filter(l=>modes.has(modeOf(l.type)) && !excluded.has(l.key)).map(l=>l.key));
   const targetCount=activeLineSet.size, W=Math.ceil(net.lines.length/32), duration=Math.max(1000,Math.min(300000,asInt(options.searchMs,60000)));
   const walkEdges=makeWalkEdges(net,Math.max(0,asInt(options.maxWalk,400)),asInt(options.walkSpeed,4));
   const started=performance.now(), deadline=started+duration;
@@ -746,9 +750,9 @@ self.onmessage = async event => {
       archive=await JSZip.loadAsync(msg.buffer,{checkCRC32:false});
       network=await buildNetwork(msg.options||{});
       const stops=network.stops.map((s,i)=>({id:s.id,name:s.name,index:i,lat:s.lat,lon:s.lon}));
-      const at=new Map(); for(const c of network.connections){const n=stops[c.from].name; at.has(n)||at.set(n,new Set()); at.get(n).add(c.lineKey);}
-      const hub=[...at].sort((a,b)=>b[1].size-a[1].size)[0][0];
-      send('loaded',{hub,meta:network.meta,stops,lines:network.lines.map(l=>({key:l.key,label:l.label,name:l.name,agency:l.agency,typeLabel:l.typeLabel,hasConnections:l.hasConnections})),
+      const at=new Map(), modes=msg.options?.modes||['bus']; for(const c of network.connections){ if(!modes.includes(modeOf(c.routeType)))continue; const n=stops[c.from].name; at.has(n)||at.set(n,new Set()); at.get(n).add(c.lineKey);}
+      const hub=[...at].sort((a,b)=>b[1].size-a[1].size)[0]?.[0]||'';
+      send('loaded',{hub,meta:network.meta,stops,lines:network.lines.map(l=>({key:l.key,label:l.label,name:l.name,agency:l.agency,typeLabel:l.typeLabel,mode:modeOf(l.type),hasConnections:l.hasConnections})),
         stopNames:[...new Set(stops.map(s=>s.name))].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}))});
     } else if (msg.type==='rebuild') {
       if (!archive) throw new Error('Kein Fahrplan im Worker gespeichert.');
@@ -756,7 +760,7 @@ self.onmessage = async event => {
       send('status',{message:'Fahrplan wird für das neue Datum neu aufgebaut …'});
       network=await buildNetwork(msg.options||{});
       const stops=network.stops.map((s,i)=>({id:s.id,name:s.name,index:i,lat:s.lat,lon:s.lon}));
-      send('loaded',{meta:network.meta,stops,lines:network.lines.map(l=>({key:l.key,label:l.label,name:l.name,agency:l.agency,typeLabel:l.typeLabel,hasConnections:l.hasConnections})),
+      send('loaded',{meta:network.meta,stops,lines:network.lines.map(l=>({key:l.key,label:l.label,name:l.name,agency:l.agency,typeLabel:l.typeLabel,mode:modeOf(l.type),hasConnections:l.hasConnections})),
         stopNames:[...new Set(stops.map(s=>s.name))].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}))});
     } else if (msg.type==='search') {
       await search(msg.options||{});

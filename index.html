@@ -14,7 +14,7 @@ h1{font-size:clamp(2.6rem,12vw,4.5rem);line-height:1;letter-spacing:-.04em;margi
 label{display:block;font-weight:600;margin:8px 0}input,select{width:100%;font:inherit;padding:12px;border-radius:12px;border:2px solid #8884;background:transparent;color:inherit}input[type=checkbox]{width:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 20px;margin:4px;background:var(--line);color:#fff}button:disabled{opacity:.35}button.secondary,#lineChips button{background:#8883;color:inherit}
 #route{list-style:none;padding:0}#route li{border-left:6px solid var(--line);padding:6px 0 14px 18px;position:relative}#route li:before{content:"";position:absolute;left:-12px;top:10px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:4px solid var(--line)}
-.hidden{display:none}.note,.small{color:var(--mute);font-size:.85rem}progress{width:100%;accent-color:var(--line)}.bar{display:none}.meta{display:flex;flex-wrap:wrap;gap:8px}
+#modes label{display:inline-block;margin:0 6px 8px 0;padding:6px 14px;border:2px solid #8884;border-radius:999px}#modes label:has(:checked){border-color:var(--line);background:#e4572e22}.hidden{display:none}.note,.small{color:var(--mute);font-size:.85rem}progress{width:100%;accent-color:var(--line)}.bar{display:none}.meta{display:flex;flex-wrap:wrap;gap:8px}
 </style>
 
 </head>
@@ -22,7 +22,7 @@ label{display:block;font-weight:600;margin:8px 0}input,select{width:100%;font:in
 <main>
 <header><div><h1>Linien<span>jagd</span> 2.0</h1><div class="small">GTFS · Connection Scan · Web Worker</div></div><p>Versuche, an einem Betriebstag möglichst jede reguläre Linie mindestens einmal zu fahren. Ergebnisse bleiben lokal auf diesem Gerät.</p></header>
 
-<section class="card" id="cityCard"><label>Deine Stadt<input id="city" list="cities" placeholder="z. B. Winnipeg" autocomplete="off"><datalist id="cities"></datalist></label><button id="cityGo">Tour berechnen</button><p id="cityStatus" class="note" role="status">Stadt wählen, den Rest macht Linienjagd.</p></section>
+<section class="card" id="cityCard"><label>Deine Stadt<input id="city" list="cities" placeholder="z. B. Winnipeg" autocomplete="off"><datalist id="cities"></datalist></label><p><b>Womit willst du fahren?</b></p><div id="modes"><label><input type="checkbox" value="bus" checked> Bus</label><label><input type="checkbox" value="tram"> Straßenbahn</label><label><input type="checkbox" value="metro"> U-Bahn</label><label><input type="checkbox" value="train"> Zug / S-Bahn</label><label><input type="checkbox" value="ferry"> Fähre</label><label><input type="checkbox" value="other"> Seilbahn & Sonstiges</label></div><button id="cityGo">Tour berechnen</button><p id="cityStatus" class="note" role="status">Stadt wählen, den Rest macht Linienjagd.</p></section>
 <details><summary>Datenquelle und Datei-Upload</summary><section class="card" aria-labelledby="dataTitle">
 <h2 id="dataTitle">1. Fahrplandaten</h2>
 <div class="grid">
@@ -63,7 +63,7 @@ label{display:block;font-weight:600;margin:8px 0}input,select{width:100%;font:in
 <label>Suchzeit (Sekunden)<input id="sec" type="number" value="60" min="5" max="300" step="5"></label>
 <label class="wide">Suchbreite pro Haltestelle<input id="beam" type="number" value="6" min="6" max="30" step="1"></label>
 </div>
-<label class="check"><input id="rail" type="checkbox"> Bahnen, Fähren und weitere Verkehrsmittel mitzählen</label>
+<label class="check hidden"><input id="rail" type="checkbox"> Bahnen, Fähren und weitere Verkehrsmittel mitzählen</label>
 <p class="note">Fahrplanzeiten über Mitternacht wie 25:10 werden unterstützt. Das Datum bezieht sich auf den GTFS-Betriebstag in der Zeitzone des Verkehrsunternehmens.</p>
 <div class="actions"><button id="go" disabled>Tour suchen</button><button id="stop" class="danger" disabled>Suche abbrechen</button></div>
 <p id="searchStatus" class="status" role="status">Warte auf GTFS-Daten.</p>
@@ -111,7 +111,8 @@ function setStatus(id,text,kind=''){const el=$(id);el.textContent=text;el.classN
 function parseClock(value){const m=/^(\d{1,2}):(\d{2})$/.exec((value||'').trim());if(!m||+m[2]>59||+m[1]>99)throw new Error('Zeit bitte als HH:MM eingeben. Für Zeiten nach Mitternacht sind Werte wie 25:10 erlaubt (bis 99:59).');return +m[1]*3600 + +m[2]*60;}
 function fmtTime(sec){if(!Number.isFinite(sec))return '–';const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');}
 function fmtDuration(sec){const s=Math.max(0,Math.round(sec||0));return Math.floor(s/3600)+' h '+String(Math.floor(s%3600/60)).padStart(2,'0')+' min';}
-function importOptions(){return {date:$('date').value||new Date().toLocaleDateString('sv')};}
+function getModes(){return [...document.querySelectorAll('#modes input:checked')].map(i=>i.value);}
+function importOptions(){return {date:$('date').value||new Date().toLocaleDateString('sv'),modes:getModes()};}
 function workerReady(){if(worker)return worker;try{worker=new Worker('./linienjagd-worker.js');}catch(e){throw new Error('Web Worker konnte nicht gestartet werden. Öffne die Anwendung über den lokalen Server (siehe README), nicht direkt als file://-Datei.');}
  worker.onmessage=onWorkerMessage;worker.onerror=e=>{setStatus('searchStatus','Worker-Fehler: '+(e.message||'Unbekannter Fehler'),'error');searchActive=false;$('go').disabled=!networkData;$('stop').disabled=true;};return worker;}
 function onWorkerMessage(e){const m=e.data||{};
@@ -166,7 +167,7 @@ function renderFeedMeta(meta){
 function renderLines(){
  const filter=$('lineFilter').value.trim().toLocaleLowerCase(),container=$('lineChips');container.replaceChildren();
  if(!networkData?.lines?.length){container.textContent='Keine Linien geladen.';return;}
- const shown=networkData.lines.filter(l=>(l.label+' '+l.agency+' '+l.typeLabel).toLocaleLowerCase().includes(filter));
+ const shown=networkData.lines.filter(l=>getModes().includes(l.mode)&&(l.label+' '+l.agency+' '+l.typeLabel).toLocaleLowerCase().includes(filter));
  const fragment=document.createDocumentFragment();
  for(const line of shown){const b=document.createElement('button');b.type='button';b.className='line-chip'+(excluded.has(line.key)?' excluded':'')+(!line.hasConnections?' no-service':'');b.textContent=line.label+(line.hasConnections?'':' · keine Fahrt');b.title=line.agency+' · '+line.typeLabel+' · tippen zum Aus-/Einschließen';b.setAttribute('aria-pressed',String(!excluded.has(line.key)));b.onclick=()=>{excluded.has(line.key)?excluded.delete(line.key):excluded.add(line.key);renderLines();};fragment.append(b);}
  container.append(fragment);
@@ -180,6 +181,7 @@ async function loadBlob(blob,feedId,info){
  const w=workerReady(),buffer=await blob.arrayBuffer();w.postMessage({type:'load',buffer,options:importOptions()},[buffer]);
 }
 window.ljLoad=loadBlob;
+$('modes').onchange=()=>{if(!getModes().length)$('modes').querySelector('input').checked=true;if(networkData)renderLines();$('cityStatus').textContent='Auswahl geändert. Tippe wieder auf „Tour berechnen“.';};
 async function autoLoad(){
  const choice=$('feedChoice').value;let url,id,name,officialUrl;
  if(choice==='custom'){officialUrl=$('customFeedUrl').value.trim();url=officialUrl;id='custom-'+officialUrl;name='Eigene Quelle';if(!url)throw new Error('Bitte eine GTFS-URL eintragen.');try{localStorage.setItem('lj2-custom-url',officialUrl);}catch{}}
@@ -257,7 +259,7 @@ async function loadRealtime(){
 }
 $('testRt').onclick=async()=>{await loadRealtime();};
 function getSearchOptions(rt){
- return {date:$('date').value,startName:$('start').value,endName:$('destination').value,startSeconds:parseClock($('t0').value),endSeconds:parseClock($('t1').value),bufferSeconds:Math.round(Number($('buf').value||0)*60),walkSpeed:Number($('spd').value||4),maxWalk:Number($('walk').value||0),searchMs:Math.round(Number($('sec').value||60)*1000),beamWidth:Number($('beam').value||14),includeRail:$('rail').checked,excluded:[...excluded],realtime:rt||null};
+ return {date:$('date').value,startName:$('start').value,endName:$('destination').value,startSeconds:parseClock($('t0').value),endSeconds:parseClock($('t1').value),bufferSeconds:Math.round(Number($('buf').value||0)*60),walkSpeed:Number($('spd').value||4),maxWalk:Number($('walk').value||0),searchMs:Math.round(Number($('sec').value||60)*1000),beamWidth:Number($('beam').value||14),modes:getModes(),excluded:[...excluded],realtime:rt||null};
 }
 $('go').onclick=async()=>{
  try{
@@ -281,9 +283,9 @@ function renderResult(r){
  const list=$('route');list.replaceChildren();
  r.rides.forEach((ride,i)=>{
   if(i>0){const prev=r.rides[i-1],walk=ride.walkBefore;const gap=ride.departure-prev.arrival;const p=document.createElement('p');p.className='transfer';if(ride.inSeatTransfer)p.textContent='↳ Weiterfahrt im Fahrzeug (GTFS In-seat-Transfer)';else{const from=walk?stopNameByIndex[walk.from]||'Haltestelle':'Umstieg';const to=walk?stopNameByIndex[walk.to]||'Haltestelle':'';p.textContent='↳ Umstieg: '+Math.round(gap/60)+' min'+(walk?' · '+Math.round(walk.meters)+' m Fußweg ('+from+' → '+to+')':'');}list.append(p);}
-  const li=document.createElement('li'),time=document.createElement('div'),line=document.createElement('div'),stops=document.createElement('small'),agency=document.createElement('small');time.className='time';time.textContent=fmtTime(ride.departure)+' – '+fmtTime(ride.arrival);line.className='line';line.textContent=ride.line+' · '+ride.typeLabel+(ride.approximate?' · Frequenz-Näherung':'');stops.textContent=(stopNameByIndex[ride.fromStop]||'?' )+' → '+(stopNameByIndex[ride.toStop]||'?' );agency.textContent=(ride.agency||'')+(ride.headsign?' · Richtung '+ride.headsign:'')+' · '+ride.segments+' Verbindungsabschnitte';li.append(time,line,stops,agency);list.append(li);
+  const li=document.createElement('li'),time=document.createElement('div'),line=document.createElement('div'),stops=document.createElement('small'),agency=document.createElement('small');time.className='time';time.textContent=fmtTime(ride.departure)+' – '+fmtTime(ride.arrival);line.className='line';line.textContent=ride.typeLabel+' '+ride.line+' · '+ride.typeLabel+(ride.approximate?' · Frequenz-Näherung':'');stops.textContent=(stopNameByIndex[ride.fromStop]||'?' )+' → '+(stopNameByIndex[ride.toStop]||'?' );agency.textContent=(ride.agency||'')+(ride.headsign?' · Richtung '+ride.headsign:'')+' · '+ride.segments+' Verbindungsabschnitte';li.append(time,line,stops,agency);list.append(li);
  });
- const covered=new Set(r.covered),missing=networkData.lines.filter(l=>( $('rail').checked || ['Bus'].includes(l.typeLabel))&&!excluded.has(l.key)&&!covered.has(l.key));
+ const covered=new Set(r.covered),missing=networkData.lines.filter(l=>getModes().includes(l.mode)&&!excluded.has(l.key)&&!covered.has(l.key));
  $('missing').textContent=missing.length?missing.map(l=>l.label+' ('+l.agency+')').join(' · '):'Keine fehlenden Linien.';$('missingWrap').classList.remove('hidden');
  $('copy').disabled=false;$('export').disabled=false;
 }
@@ -329,8 +331,8 @@ $('city').oninput=()=>{const q=$('city').value.toLowerCase();$('cities').replace
 $('cityGo').onclick=async()=>{const q=$('city').value.trim().toLowerCase(),f=F.find(f=>f[1].toLowerCase()===q)||F.find(f=>q&&f[1].toLowerCase().includes(q));
  if(!f)return say('Keine Stadt gefunden. Probiere die englische Schreibweise.');$('city').value=f[1];
  for(const u of[f[2],`https://files.mobilitydatabase.org/mdb-${f[0]}/latest.zip`,f[3]]){if(!u)continue;try{say('Lade Fahrplan …');const r=await fetch(u);if(!r.ok)continue;const b=await r.blob();if(new Uint8Array(await b.slice(0,1).arrayBuffer())[0]!==80)continue;
-   $('date').value||($('date').value=new Date().toLocaleDateString('sv'));$('start').value='';window.ljHub='';$('go').disabled=true;await window.ljLoad(b,'city-'+f[0],{name:f[1],url:u,fetchedAt:Date.now(),source:'Netzwerk'});
-   say('Fahrplan wird gelesen …');const t=setInterval(()=>{if(!window.ljHub||$('go').disabled)return;clearInterval(t);$('start').value=window.ljHub;say('Start: '+window.ljHub+'. Suche läuft, Ergebnis unten.');$('go').click()},500);return}catch(e){console.warn(u,e)}}
+   $('date').value||($('date').value=new Date().toLocaleDateString('sv'));$('start').value='';window.ljHub=null;$('go').disabled=true;await window.ljLoad(b,'city-'+f[0],{name:f[1],url:u,fetchedAt:Date.now(),source:'Netzwerk'});
+   say('Fahrplan wird gelesen …');const t=setInterval(()=>{if(window.ljHub==null||$('go').disabled)return;clearInterval(t);if(!window.ljHub)return say('An diesem Tag gibt es hier keine Linien der gewählten Verkehrsmittel.');$('start').value=window.ljHub;say('Start: '+window.ljHub+'. Suche läuft, Ergebnis unten.');$('go').click()},500);return}catch(e){console.warn(u,e)}}
  say('Der Browser konnte diesen Fahrplan nicht laden. ZIP hier herunterladen und unter „Datei-Upload“ wählen: '+(f[3]||f[2]))}})();
 </script>
 </body>
