@@ -14,7 +14,7 @@ h1{font-size:clamp(2.6rem,12vw,4.5rem);line-height:1;letter-spacing:-.04em;margi
 label{display:block;font-weight:600;margin:8px 0}input,select{width:100%;font:inherit;padding:12px;border-radius:12px;border:2px solid #8884;background:transparent;color:inherit}input[type=checkbox]{width:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 20px;margin:4px;background:var(--line);color:#fff}button:disabled{opacity:.35}button.secondary,#lineChips button{background:#8883;color:inherit}
 #route{list-style:none;padding:0}#route li{border-left:6px solid var(--line);padding:6px 0 14px 18px;position:relative}#route li:before{content:"";position:absolute;left:-12px;top:10px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:4px solid var(--line)}
-#modes label{display:inline-block;margin:0 6px 8px 0;padding:6px 14px;border:2px solid #8884;border-radius:999px}#modes label:has(:checked){border-color:var(--line);background:#e4572e22}.hidden{display:none}.note,.small{color:var(--mute);font-size:.85rem}progress{width:100%;accent-color:var(--line)}.bar{display:none}.meta{display:flex;flex-wrap:wrap;gap:8px}
+#modes label{display:inline-block;margin:0 6px 8px 0;padding:6px 14px;border:2px solid #8884;border-radius:999px}#modes label:has(:checked){border-color:var(--line);background:#e4572e22}.desktop main{max-width:1040px}.desktop #route{columns:2;column-gap:36px}.desktop #route li{break-inside:avoid}.mobile input:not([type=checkbox]),.mobile button,.mobile #modes label{min-height:48px}.mobile #cityGo{width:100%;margin:4px 0}.hidden{display:none}.note,.small{color:var(--mute);font-size:.85rem}progress{width:100%;accent-color:var(--line)}.bar{display:none}.meta{display:flex;flex-wrap:wrap;gap:8px}
 </style>
 
 </head>
@@ -22,7 +22,7 @@ label{display:block;font-weight:600;margin:8px 0}input,select{width:100%;font:in
 <main>
 <header><div><h1>Linien<span>jagd</span> 2.0</h1><div class="small">GTFS · Connection Scan · Web Worker</div></div><p>Versuche, an einem Betriebstag möglichst jede reguläre Linie mindestens einmal zu fahren. Ergebnisse bleiben lokal auf diesem Gerät.</p></header>
 
-<section class="card" id="cityCard"><label>Deine Stadt<input id="city" list="cities" placeholder="z. B. Winnipeg" autocomplete="off"><datalist id="cities"></datalist></label><p><b>Womit willst du fahren?</b></p><div id="modes"><label><input type="checkbox" value="bus" checked> Bus</label><label><input type="checkbox" value="tram"> Straßenbahn</label><label><input type="checkbox" value="metro"> U-Bahn</label><label><input type="checkbox" value="train"> Zug / S-Bahn</label><label><input type="checkbox" value="ferry"> Fähre</label><label><input type="checkbox" value="other"> Seilbahn & Sonstiges</label></div><button id="cityGo">Tour berechnen</button><p id="cityStatus" class="note" role="status">Stadt wählen, den Rest macht Linienjagd.</p></section>
+<section class="card" id="cityCard"><p class="note" id="device"></p><label>Deine Stadt<input id="city" list="cities" placeholder="z. B. Winnipeg" autocomplete="off"><datalist id="cities"></datalist></label><p><b>Womit willst du fahren?</b></p><div id="modes"><label><input type="checkbox" value="bus" checked> Bus</label><label><input type="checkbox" value="tram"> Straßenbahn</label><label><input type="checkbox" value="metro"> U-Bahn</label><label><input type="checkbox" value="train"> Zug / S-Bahn</label><label><input type="checkbox" value="ferry"> Fähre</label><label><input type="checkbox" value="other"> Seilbahn & Sonstiges</label></div><button id="cityGo">Tour berechnen</button><p id="cityStatus" class="note" role="status">Stadt wählen, den Rest macht Linienjagd.</p></section>
 <details><summary>Datenquelle und Datei-Upload</summary><section class="card" aria-labelledby="dataTitle">
 <h2 id="dataTitle">1. Fahrplandaten</h2>
 <div class="grid">
@@ -112,7 +112,7 @@ function parseClock(value){const m=/^(\d{1,2}):(\d{2})$/.exec((value||'').trim()
 function fmtTime(sec){if(!Number.isFinite(sec))return '–';const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');}
 function fmtDuration(sec){const s=Math.max(0,Math.round(sec||0));return Math.floor(s/3600)+' h '+String(Math.floor(s%3600/60)).padStart(2,'0')+' min';}
 function getModes(){return [...document.querySelectorAll('#modes input:checked')].map(i=>i.value);}
-function importOptions(){return {date:$('date').value||new Date().toLocaleDateString('sv'),modes:getModes()};}
+function importOptions(){return {date:$('date').value||new Date().toLocaleDateString('sv'),modes:getModes(),nextDay:/^(2[4-9]|[3-9]\d):/.test($('t1').value)};}
 function workerReady(){if(worker)return worker;try{worker=new Worker('./linienjagd-worker.js');}catch(e){throw new Error('Web Worker konnte nicht gestartet werden. Öffne die Anwendung über den lokalen Server (siehe README), nicht direkt als file://-Datei.');}
  worker.onmessage=onWorkerMessage;worker.onerror=e=>{setStatus('searchStatus','Worker-Fehler: '+(e.message||'Unbekannter Fehler'),'error');searchActive=false;$('go').disabled=!networkData;$('stop').disabled=true;};return worker;}
 function onWorkerMessage(e){const m=e.data||{};
@@ -147,6 +147,7 @@ function onWorkerMessage(e){const m=e.data||{};
    if(best)setStatus('searchStatus','Suche läuft: bisher '+best.coverage+' von '+best.targetCount+' Linien.');
    return;
  }
+ if(m.type==='partial'){currentResult=m.result;renderResult(m.result);setStatus('searchStatus','Zwischenstand: '+m.result.coverage+' von '+m.result.targetCount+' Linien. Suche läuft weiter …');return;}
  if(m.type==='result'){
    currentResult=m.result;searchActive=false;$('go').disabled=false;$('stop').disabled=true;
    renderResult(m.result);return;
@@ -326,6 +327,11 @@ restoreCachedFeed();
 </script>
 <script>
 (async()=>{const $=i=>document.getElementById(i),say=t=>$('cityStatus').textContent=t;let F=[];
+const MOBILE=navigator.userAgentData?.mobile??(matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<820);
+document.documentElement.classList.add(MOBILE?'mobile':'desktop');
+$('sec').value=MOBILE?30:90;$('beam').value=MOBILE?4:6;
+$('device').textContent=MOBILE?'📱 Handy erkannt: große Tasten, Suche höchstens 30 s.':'🖥️ Computer erkannt: breite Ansicht, Suche höchstens 90 s.';
+$('city').onkeydown=e=>{if(e.key==='Enter')$('cityGo').click()};
 try{F=await(await fetch('feeds.json')).json()}catch{say('feeds.json fehlt im Ordner.')}
 $('city').oninput=()=>{const q=$('city').value.toLowerCase();$('cities').replaceChildren(...F.filter(f=>f[1].toLowerCase().includes(q)).slice(0,30).map(f=>new Option(f[1])))};
 $('cityGo').onclick=async()=>{const q=$('city').value.trim().toLowerCase(),f=F.find(f=>f[1].toLowerCase()===q)||F.find(f=>q&&f[1].toLowerCase().includes(q));

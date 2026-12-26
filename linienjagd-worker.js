@@ -127,8 +127,11 @@ function isBus(type) {
 }
 
 // Folgetag anhängen, damit Touren über Mitternacht (bis 47:59) möglich sind.
+let loadOptions={};
+const pause=()=>new Promise(r=>{if(typeof MessageChannel!=='function')return setTimeout(r,0);const m=new MessageChannel();m.port1.onmessage=()=>{m.port1.close();r()};m.port2.postMessage(0)});
 async function buildNetwork(options) {
   const net=await buildDay(options);
+  net.nextDay=!!options.nextDay; if(!options.nextDay)return net;
   const next=new Date(options.date+'T12:00:00Z'); next.setUTCDate(next.getUTCDate()+1);
   try{
     const n=await buildDay({...options,date:next.toISOString().slice(0,10)}), idx=new Map(net.lines.map(l=>[l.key,l.index]));
@@ -424,13 +427,11 @@ function storeLabel(list, candidate, limit, weights) {
     const old=list[i], sameTransferContext=old.lastTrip===candidate.lastTrip && old.transferFrom===candidate.transferFrom;
     if (sameTransferContext && maskSuperset(candidate.mask,old.mask) && candidate.arrival<=old.arrival && candidate.transfers<=old.transfers && candidate.walkMeters<=old.walkMeters && candidate.waitSeconds<=old.waitSeconds) list.splice(i,1);
   }
-  list.push(candidate);
-  if (list.length>limit) {
-    list.sort((a,b)=>compareLabel(a,b,weights));
-    list.length=limit;
-    list.floor=list[limit-1].weight;
-  }
-  return list.includes(candidate);
+  let i=list.length; while(i&&compareLabel(candidate,list[i-1])<0)i--;
+  if(i>=limit)return false;
+  list.splice(i,0,candidate); if(list.length>limit)list.pop();
+  if(list.length===limit)list.floor=list[limit-1].weight;
+  return true;
 }
 
 function transferRule(net, from, to, fromTrip, toTrip, fromRoute, toRoute) {
@@ -442,7 +443,7 @@ function transferRule(net, from, to, fromTrip, toTrip, fromRoute, toRoute) {
   return matches[0];
 }
 function transferSeconds(net, l, c, defaultBuffer) {
-  if (!l.lastTrip || l.lastTrip===c.trip) return {ok:true,seconds:0,inSeat:false};
+  if (!l.lastTrip || (l.lastTrip===c.trip && !l.walkBefore)) return {ok:true,seconds:0,inSeat:false};
   const from=l.transferFrom??l.stop;
   if (net.blockedPairs.has(net.pairKey(from,c.from))) return {ok:false};
   const rule=transferRule(net,from,c.from,l.lastTripId,c.tripId,l.lastRoute,c.routeId);
@@ -633,16 +634,18 @@ async function search(options) {
   const targetCount=activeLineSet.size, W=Math.ceil(net.lines.length/32), duration=Math.max(1000,Math.min(300000,asInt(options.searchMs,60000)));
   const walkEdges=makeWalkEdges(net,Math.max(0,asInt(options.maxWalk,400)),asInt(options.walkSpeed,4));
   const started=performance.now(), deadline=started+duration;
-  const maxPerStop=Math.max(4,Math.min(30,asInt(options.beamWidth,6)));
-  let best=null, iteration=0, totalScanned=0, lastProgress=started;
+  let maxPerStop=Math.max(4,Math.min(30,asInt(options.beamWidth,6)));
+  let best=null, iteration=0, totalScanned=0, lastProgress=started, lastYield=started, shown=0, lastGain=started;
   const baseBuffer=Math.max(0,asInt(options.bufferSeconds,180));
   // Seltene und früh endende Linien zählen mehr; verfehlte Linien bekommen im nächsten Durchlauf Zuschlag.
   const runs=new Array(net.lines.length).fill(0), lastDep=new Array(net.lines.length).fill(0), penalty=new Array(net.lines.length).fill(0);
   for(const c of net.connections){ if(c.dep<startSeconds||c.arr>endSeconds)continue; runs[c.lineIndex]++; if(c.dep>lastDep[c.lineIndex])lastDep[c.lineIndex]=c.dep; }
   const median=runs.filter(Boolean).sort((a,b)=>a-b)[runs.filter(Boolean).length>>1]||0;
   const scarce=runs.map((n,i)=>1+(lastDep[i]<endSeconds-14400?1:0)+(n<median/2?0.5:0));
+  const conns=net.connections.filter(c=>!c.rtCancelled&&activeLineSet.has(c.lineKey)&&c.dep>=startSeconds&&c.arr<=endSeconds&&c.arr>=c.dep);
   do {
     iteration++;
+    maxPerStop=iteration===1?2:Math.max(4,Math.min(30,asInt(options.beamWidth,6))); // erster Durchlauf schnell
     let passBest=null; const seen=new Set();
     const weights=net.lines.map((_,i)=>(1+penalty[i])*scarce[i]*(0.85+Math.random()*0.3));
     const labels=Array.from({length:net.stops.length},()=>[]);
@@ -651,14 +654,15 @@ async function search(options) {
     const root={mask:rootMask,count:0,arrival:startSeconds,transfers:0,waitSeconds:0,walkMeters:0,walkSeconds:0,
       lastTrip:null,lastTripId:null,lastRoute:null,transferFrom:null,stop:-1,node:null,walkBefore:null,weight:0};
     const addOffboard=(l,makeWalk=true)=>{
-      const key=l.stop+':'+l.mask; if(seen.has(key))return; seen.add(key);
+      let h=0; for(let k=0;k<l.mask.length;k++)h=(Math.imul(h,0x9E3779B1)^l.mask[k])|0; const key=(h>>>0)*2097152+l.stop; if(seen.has(key))return; seen.add(key);
       const at=labels[l.stop];
       storeLabel(at,l,maxPerStop,weights);
       if (makeWalk) {
         for (const edge of walkEdges[l.stop]||[]) {
           const target=labels[edge.to];
           if (target.length>=maxPerStop && l.weight<=target.floor) continue;
-          const w={...l, stop:edge.to, arrival:l.arrival+edge.seconds, walkMeters:l.walkMeters+edge.meters,
+          const w={mask:l.mask,count:l.count,transfers:l.transfers,waitSeconds:l.waitSeconds,lastTrip:l.lastTrip,lastTripId:l.lastTripId,lastRoute:l.lastRoute,node:l.node,
+            stop:edge.to, arrival:l.arrival+edge.seconds, walkMeters:l.walkMeters+edge.meters,
             walkSeconds:l.walkSeconds+edge.seconds, transferFrom:l.stop,
             walkBefore:{from:l.stop,to:edge.to,meters:edge.meters,seconds:edge.seconds,kind:edge.kind},
             weight:l.weight};
@@ -670,9 +674,9 @@ async function search(options) {
       const l={...root,stop:s}; addOffboard(l,true);
     }
     let scanned=0;
-    for (let ci=0;ci<net.connections.length;ci++) {
+    for (let ci=0;ci<conns.length;ci++) {
       if (cancelled) break;
-      const c=net.connections[ci];
+      const c=conns[ci];
       if (ci%4000===0) {
         const now=performance.now();
         if (now-lastProgress>400) {
@@ -680,7 +684,7 @@ async function search(options) {
           send('progress',{iteration,scanned:totalScanned,connections:net.connections.length,best:snap,elapsedMs:Math.round(now-started)});
           lastProgress=now;
         }
-        await new Promise(resolve=>setTimeout(resolve,0));
+        if(now-lastYield>50){lastYield=now;await pause();}
         if (performance.now()>deadline) break;
       }
       if (c.rtCancelled || !activeLineSet.has(c.lineKey) || c.dep<startSeconds || c.arr>endSeconds || c.arr<c.dep) continue;
@@ -701,6 +705,8 @@ async function search(options) {
         const l=item.l;
         const already=bitHas(l.mask,c.lineIndex);
         const mask=already?l.mask:addBit(l.mask,c.lineIndex);
+        const gain=l.weight+(already?0:weights[c.lineIndex]), atTo=labels[c.to];
+        if(atTo.length>=maxPerStop&&gain<=atTo.floor&&nextOn.length&&gain<=nextOn[nextOn.length-1].weight&&passBest&&l.count+1<=passBest.count)continue;
         const addTransfer=item.boarding && l.lastTrip && l.lastTrip!==c.trip && !item.transfer.inSeat ? 1 : 0;
         const gap=Math.max(0,c.dep-l.arrival-(item.transfer.seconds||0));
         const walkBefore=item.boarding ? l.walkBefore : null;
@@ -711,7 +717,7 @@ async function search(options) {
           lastTrip:c.trip,lastTripId:c.tripId,lastRoute:c.routeId,transferFrom:c.to,stop:c.to,node,walkBefore:null,weight};
         storeLabel(nextOn,next,Math.max(3,Math.floor(maxPerStop/2)),weights);
         if (c.rtDropoff) {
-          const off={...next}; addOffboard(off,true);
+          const off=next; addOffboard(off,true);
           if(!passBest||off.count>passBest.count)passBest=off;
           if((!destinationStops.size||destinationStops.has(off.stop))&&(!best||routeCompare(off,best)))best=off;
         }
@@ -726,6 +732,11 @@ async function search(options) {
     send('progress',{iteration,scanned:totalScanned,connections:net.connections.length,
       best:best?{coverage:best.count,targetCount,endTime:best.arrival,transfers:best.transfers,walkMeters:best.walkMeters}:null,
       elapsedMs:Math.round(now-started)});
+    // Zwischenergebnis sofort zeigen und aufhören, wenn sich nichts mehr tut.
+    if(best&&best.count>shown){shown=best.count;lastGain=now;
+      const part=resultFromLabel(best,net,iteration,Math.round(now-started),targetCount,baseBuffer,startSeconds,endSeconds,walkEdges,destinationStops);
+      part.complete=part.coverage===targetCount;send('partial',{result:part});}
+    if(best&&now-lastGain>(best.count===targetCount?4000:Math.max(15000,duration/3)))break;
     if (cancelled || now>=deadline) break;
     for(let i=0;i<penalty.length;i++)penalty[i]=penalty[i]*0.92+(passBest&&bitHas(passBest.mask,i)?0:0.6);
   } while (performance.now()<deadline);
@@ -748,7 +759,7 @@ self.onmessage = async event => {
       cancelled=false;
       send('status',{message:'GTFS-Archiv wird entpackt und geprüft …'});
       archive=await JSZip.loadAsync(msg.buffer,{checkCRC32:false});
-      network=await buildNetwork(msg.options||{});
+      network=await buildNetwork(loadOptions=msg.options||{});
       const stops=network.stops.map((s,i)=>({id:s.id,name:s.name,index:i,lat:s.lat,lon:s.lon}));
       const at=new Map(), modes=msg.options?.modes||['bus']; for(const c of network.connections){ if(!modes.includes(modeOf(c.routeType)))continue; const n=stops[c.from].name; at.has(n)||at.set(n,new Set()); at.get(n).add(c.lineKey);}
       const hub=[...at].sort((a,b)=>b[1].size-a[1].size)[0]?.[0]||'';
@@ -758,11 +769,12 @@ self.onmessage = async event => {
       if (!archive) throw new Error('Kein Fahrplan im Worker gespeichert.');
       cancelled=false;
       send('status',{message:'Fahrplan wird für das neue Datum neu aufgebaut …'});
-      network=await buildNetwork(msg.options||{});
+      network=await buildNetwork(loadOptions=msg.options||{});
       const stops=network.stops.map((s,i)=>({id:s.id,name:s.name,index:i,lat:s.lat,lon:s.lon}));
       send('loaded',{meta:network.meta,stops,lines:network.lines.map(l=>({key:l.key,label:l.label,name:l.name,agency:l.agency,typeLabel:l.typeLabel,mode:modeOf(l.type),hasConnections:l.hasConnections})),
         stopNames:[...new Set(stops.map(s=>s.name))].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}))});
     } else if (msg.type==='search') {
+      if(msg.options?.endSeconds>86400&&network&&!network.nextDay){send('status',{message:'Folgetag wird geladen …'});network=await buildNetwork({...loadOptions,nextDay:true});}
       await search(msg.options||{});
     }
   } catch (error) {
