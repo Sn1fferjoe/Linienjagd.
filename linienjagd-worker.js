@@ -123,7 +123,20 @@ function isBus(type) {
   return t===3 || t===11 || t===800 || (t>=700 && t<=714) || t===716;
 }
 
+// Folgetag anhängen, damit Touren über Mitternacht (bis 47:59) möglich sind.
 async function buildNetwork(options) {
+  const net=await buildDay(options);
+  const next=new Date(options.date+'T12:00:00Z'); next.setUTCDate(next.getUTCDate()+1);
+  try{
+    const n=await buildDay({...options,date:next.toISOString().slice(0,10)}), idx=new Map(net.lines.map(l=>[l.key,l.index]));
+    for(const c of n.connections){ const i=idx.get(c.lineKey); if(i===undefined||c.arr+86400>48*3600)continue;
+      net.connections.push({...c,trip:'+1:'+c.trip,lineIndex:i,dep:c.dep+86400,arr:c.arr+86400,baseDep:c.baseDep+86400,baseArr:c.baseArr+86400}); }
+    net.connections.sort((a,b)=>a.dep-b.dep||a.arr-b.arr);
+    net.meta.connections=net.connections.length;
+  }catch(e){}
+  return net;
+}
+async function buildDay(options) {
   const started = performance.now();
   const day = options.date;
   if (!day) throw new Error('Bitte zuerst ein Datum auswählen.');
@@ -733,7 +746,9 @@ self.onmessage = async event => {
       archive=await JSZip.loadAsync(msg.buffer,{checkCRC32:false});
       network=await buildNetwork(msg.options||{});
       const stops=network.stops.map((s,i)=>({id:s.id,name:s.name,index:i,lat:s.lat,lon:s.lon}));
-      send('loaded',{meta:network.meta,stops,lines:network.lines.map(l=>({key:l.key,label:l.label,name:l.name,agency:l.agency,typeLabel:l.typeLabel,hasConnections:l.hasConnections})),
+      const at=new Map(); for(const c of network.connections){const n=stops[c.from].name; at.has(n)||at.set(n,new Set()); at.get(n).add(c.lineKey);}
+      const hub=[...at].sort((a,b)=>b[1].size-a[1].size)[0][0];
+      send('loaded',{hub,meta:network.meta,stops,lines:network.lines.map(l=>({key:l.key,label:l.label,name:l.name,agency:l.agency,typeLabel:l.typeLabel,hasConnections:l.hasConnections})),
         stopNames:[...new Set(stops.map(s=>s.name))].sort((a,b)=>a.localeCompare(b,'de',{numeric:true}))});
     } else if (msg.type==='rebuild') {
       if (!archive) throw new Error('Kein Fahrplan im Worker gespeichert.');

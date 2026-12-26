@@ -6,9 +6,15 @@
 <meta name="theme-color" content="#0d2932">
 <title>Linienjagd 2.0</title>
 <style>
-:root{color-scheme:light dark;--bg:#eef3f4;--panel:#fff;--ink:#14272e;--muted:#587078;--line:#087f8d;--line2:#0b5965;--accent:#ffbd32;--good:#19734e;--warn:#9b5b00;--bad:#a52e32;--border:#c8d7da;--shadow:0 8px 24px #0b303c12;font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#101c21;--panel:#192a31;--ink:#e7f0f2;--muted:#aec0c5;--line:#4fc2cb;--line2:#245e68;--accent:#ffc44b;--good:#65d49c;--warn:#ffca70;--bad:#ff9297;--border:#36505a;--shadow:0 8px 24px #0003}}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{max-width:980px;margin:auto;padding:clamp(12px,3vw,28px)}header{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:18px}h1{font-size:clamp(2rem,6vw,3.1rem);line-height:1;margin:0;font-weight:900;letter-spacing:-.06em}h1 span{color:var(--line)}header p{max-width:390px;margin:0;color:var(--muted);font-size:.92rem}.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}.card h2{font-size:1.08rem;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wide{grid-column:1/-1}label{display:block;font-size:.87rem;font-weight:700;color:var(--muted)}input,select,button{font:inherit}input:not([type=checkbox]),select{display:block;width:100%;min-height:44px;margin-top:5px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--line)}.check{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;margin-top:8px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button{min-height:42px;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--line);color:#fff;font-weight:800;cursor:pointer}button.secondary{background:transparent;color:var(--ink)}button.danger{border-color:var(--bad);background:transparent;color:var(--bad)}button:disabled{opacity:.45;cursor:not-allowed}.note{font-size:.84rem;color:var(--muted);margin:9px 0 0}.status{white-space:pre-wrap;margin:0;color:var(--muted);font-size:.9rem}.status.error{color:var(--bad)}.status.success{color:var(--good)}.meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.metric{background:var(--bg);padding:10px;border-radius:10px;min-width:0}.metric b{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums}.metric small{display:block;color:var(--muted)}.pill{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:99px;padding:3px 9px;margin:3px 4px 3px 0;font-size:.78rem;color:var(--muted)}.pill.ok{color:var(--good);border-color:var(--good)}.pill.warn{color:var(--warn);border-color:var(--warn)}.pill.bad{color:var(--bad);border-color:var(--bad)}progress{display:block;width:100%;height:13px;margin:10px 0;accent-color:var(--line)}#lineChips{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto;padding:6px 0}.line-chip{min-height:34px;padding:5px 9px;font-size:.83rem;background:var(--bg);color:var(--ink);border-color:var(--border);font-weight:650}.line-chip.excluded{text-decoration:line-through;opacity:.45}.line-chip.no-service{border-style:dashed}.line-chip:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}ol#route{list-style:none;padding:0;margin:12px 0 0}#route li{position:relative;border-left:4px solid var(--line);padding:8px 12px 12px;margin:0 0 8px;background:var(--bg);border-radius:0 10px 10px 0}#route li .time{font-weight:900;font-variant-numeric:tabular-nums}#route li .line{font-size:1.06rem;font-weight:850}#route li small{display:block;color:var(--muted)}.transfer{color:var(--warn);font-size:.84rem;margin:5px 0}.hidden{display:none!important}.small{font-size:.8rem;color:var(--muted)}.links a{color:var(--line);text-decoration-thickness:1px;text-underline-offset:3px}details summary{cursor:pointer;font-weight:750}.validation{border-left:4px solid var(--good);padding:8px 12px;background:var(--bg);border-radius:0 9px 9px 0}.validation.invalid{border-color:var(--bad)}footer{padding:12px 2px 25px;color:var(--muted);font-size:.8rem}#rtMessages{margin-top:6px}.urlrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.bar{height:7px;border-radius:99px;background:var(--border);overflow:hidden}.bar>i{display:block;height:100%;width:0;background:var(--line);transition:width .2s}@media(max-width:620px){header{display:block}header p{margin-top:10px}.meta{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:13px}button{flex:1}.urlrow{grid-template-columns:1fr}}
+:root{color-scheme:light dark;--bg:#f3efe6;--panel:#fffdf8;--ink:#161b22;--line:#e4572e;--mute:#6b6f76}
+@media(prefers-color-scheme:dark){:root{--bg:#10141b;--panel:#19202b;--ink:#f2efe8;--mute:#a4abb5}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}main{max-width:720px;margin:auto;padding:16px}
+h1{font-size:clamp(2.6rem,12vw,4.5rem);line-height:1;letter-spacing:-.04em;margin:8px 0}h1 span{color:var(--line)}h2{font-size:1.1rem}header p{color:var(--mute)}
+.card{background:var(--panel);border-radius:20px;padding:18px;margin:14px 0;box-shadow:0 2px 14px #0001}#cityCard{border-top:8px solid var(--line)}#city{font-size:1.4rem}
+label{display:block;font-weight:600;margin:8px 0}input,select{width:100%;font:inherit;padding:12px;border-radius:12px;border:2px solid #8884;background:transparent;color:inherit}input[type=checkbox]{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}button{font:inherit;font-weight:700;border:0;border-radius:999px;padding:12px 20px;margin:4px;background:var(--line);color:#fff}button:disabled{opacity:.35}button.secondary,#lineChips button{background:#8883;color:inherit}
+#route{list-style:none;padding:0}#route li{border-left:6px solid var(--line);padding:6px 0 14px 18px;position:relative}#route li:before{content:"";position:absolute;left:-12px;top:10px;width:18px;height:18px;border-radius:50%;background:var(--panel);border:4px solid var(--line)}
+.hidden{display:none}.note,.small{color:var(--mute);font-size:.85rem}progress{width:100%;accent-color:var(--line)}.bar{display:none}.meta{display:flex;flex-wrap:wrap;gap:8px}
 </style>
 
 </head>
@@ -16,7 +22,8 @@
 <main>
 <header><div><h1>Linien<span>jagd</span> 2.0</h1><div class="small">GTFS · Connection Scan · Web Worker</div></div><p>Versuche, an einem Betriebstag möglichst jede reguläre Linie mindestens einmal zu fahren. Ergebnisse bleiben lokal auf diesem Gerät.</p></header>
 
-<section class="card" aria-labelledby="dataTitle">
+<section class="card" id="cityCard"><label>Deine Stadt<input id="city" list="cities" placeholder="z. B. Winnipeg" autocomplete="off"><datalist id="cities"></datalist></label><button id="cityGo">Tour berechnen</button><p id="cityStatus" class="note" role="status">Stadt wählen, den Rest macht Linienjagd.</p></section>
+<details><summary>Datenquelle und Datei-Upload</summary><section class="card" aria-labelledby="dataTitle">
 <h2 id="dataTitle">1. Fahrplandaten</h2>
 <div class="grid">
 <label>Verkehrsnetz
@@ -25,13 +32,13 @@
 <label class="wide">Manueller GTFS-ZIP-Upload<input id="file" type="file" accept=".zip,application/zip"></label>
 </div>
 <div class="actions"><button id="fetchFeed">Aktuelle Daten laden</button><button id="clearCache" class="secondary">Lokalen Cache löschen</button></div>
-<label class="check"><input id="autoUpdate" type="checkbox" checked> Beim Start und danach spätestens alle 12 Stunden automatisch aktualisieren</label>
+<label class="check"><input id="autoUpdate" type="checkbox"> Beim Start und danach spätestens alle 12 Stunden automatisch aktualisieren</label>
 <p id="feedStatus" class="status" role="status">Noch kein Fahrplan geladen. Automatische Downloads hängen von Erreichbarkeit und CORS der Quelle ab.</p>
 <div id="feedMeta" class="hidden"></div>
 <details class="links"><summary>Quellen und Einschränkungen</summary><p class="note">Winnipeg Transit: offizieller statischer GTFS-Feed. Die offizielle Echtzeit-Schnittstelle ist eine eigene API, kein bestätigter öffentlicher GTFS-Realtime-Feed; sie wird hier deshalb nicht als GTFS-RT ausgegeben. <a href="https://gtfs.winnipegtransit.com/google_transit.zip" target="_blank" rel="noreferrer">GTFS herunterladen</a> · <a href="https://api.winnipegtransit.com/home/api/v4" target="_blank" rel="noreferrer">Winnipeg API-Dokumentation</a>.</p><p class="note">VBB: offizielle GTFS-Datensatzseite und GTFS-RT-Feed. Der VBB meldet derzeit eingeschränkte Echtzeitdaten-Abdeckung. <a href="https://unternehmen.vbb.de/digitale-services/datensaetze" target="_blank" rel="noreferrer">VBB-Datensätze</a> · <a href="https://production.gtfsrt.vbb.de/data" target="_blank" rel="noreferrer">VBB GTFS-RT</a>.</p><p class="note">Einige Server blockieren Browserzugriffe per CORS. In diesem Fall kann ein lokaler Proxy nötig sein; eine Fehlermeldung bedeutet nicht, dass der Feed nicht existiert.</p></details>
 </section>
 
-<section class="card" aria-labelledby="rtTitle">
+</details><section class="card" aria-labelledby="rtTitle">
 <h2 id="rtTitle">2. Echtzeitdaten (optional)</h2>
 <div class="grid">
 <label class="wide">GTFS-Realtime-Feed-URL<input id="rtUrl" type="url" placeholder="Wird für unterstützte Netze automatisch gesetzt"></label>
@@ -49,7 +56,7 @@
 <label>Zielhaltestelle (optional)<input id="destination" list="stopNames" placeholder="Beliebiger Endpunkt" autocomplete="off"><datalist id="stopNames"></datalist></label>
 <label>Datum<input id="date" type="date"></label>
 <label>Startzeit<input id="t0" type="text" value="06:00" inputmode="numeric" placeholder="06:00" pattern="[0-9]{1,2}:[0-9]{2}"></label>
-<label>Späteste Endzeit<input id="t1" type="text" value="23:59" inputmode="numeric" placeholder="23:59" pattern="[0-9]{1,2}:[0-9]{2}"></label>
+<label>Ende (30:00 = nächster Tag 06:00, max. 47:59)<input id="t1" type="text" value="23:59" inputmode="numeric" placeholder="23:59" pattern="[0-9]{1,2}:[0-9]{2}"></label>
 <label>Umstiegspuffer (Minuten)<input id="buf" type="number" value="3" min="0" max="120" step="1"></label>
 <label>Gehgeschwindigkeit (km/h)<input id="spd" type="number" value="4" min="1" max="8" step="0.5"></label>
 <label>Max. Fußweg pro Umstieg (m)<input id="walk" type="number" value="400" min="0" max="3000" step="25"></label>
@@ -104,13 +111,13 @@ function setStatus(id,text,kind=''){const el=$(id);el.textContent=text;el.classN
 function parseClock(value){const m=/^(\d{1,2}):(\d{2})$/.exec((value||'').trim());if(!m||+m[2]>59||+m[1]>99)throw new Error('Zeit bitte als HH:MM eingeben. Für Zeiten nach Mitternacht sind Werte wie 25:10 erlaubt (bis 99:59).');return +m[1]*3600 + +m[2]*60;}
 function fmtTime(sec){if(!Number.isFinite(sec))return '–';const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');}
 function fmtDuration(sec){const s=Math.max(0,Math.round(sec||0));return Math.floor(s/3600)+' h '+String(Math.floor(s%3600/60)).padStart(2,'0')+' min';}
-function importOptions(){return {date:$('date').value};}
+function importOptions(){return {date:$('date').value||new Date().toLocaleDateString('sv')};}
 function workerReady(){if(worker)return worker;try{worker=new Worker('./linienjagd-worker.js');}catch(e){throw new Error('Web Worker konnte nicht gestartet werden. Öffne die Anwendung über den lokalen Server (siehe README), nicht direkt als file://-Datei.');}
  worker.onmessage=onWorkerMessage;worker.onerror=e=>{setStatus('searchStatus','Worker-Fehler: '+(e.message||'Unbekannter Fehler'),'error');searchActive=false;$('go').disabled=!networkData;$('stop').disabled=true;};return worker;}
 function onWorkerMessage(e){const m=e.data||{};
  if(m.type==='status'){setStatus('feedStatus',m.message);return;}
  if(m.type==='error'){const msg=m.message||'Unbekannter Fehler';setStatus(searchActive?'searchStatus':'feedStatus',msg,'error');searchActive=false;$('go').disabled=!networkData;$('stop').disabled=true;return;}
- if(m.type==='loaded'){
+ if(m.type==='loaded'){window.ljHub=m.hub;
    // When the user has not explicitly pinned a date, use the network's own
    // service timezone (important for custom feeds and networks outside Winnipeg).
    if(!datePinned&&m.meta?.timezone&&m.meta.timezone!=='unbekannt'){
@@ -172,6 +179,7 @@ async function loadBlob(blob,feedId,info){
  setStatus('feedStatus','GTFS-ZIP wird an den Worker übergeben …');$('go').disabled=true;$('stop').disabled=true;
  const w=workerReady(),buffer=await blob.arrayBuffer();w.postMessage({type:'load',buffer,options:importOptions()},[buffer]);
 }
+window.ljLoad=loadBlob;
 async function autoLoad(){
  const choice=$('feedChoice').value;let url,id,name,officialUrl;
  if(choice==='custom'){officialUrl=$('customFeedUrl').value.trim();url=officialUrl;id='custom-'+officialUrl;name='Eigene Quelle';if(!url)throw new Error('Bitte eine GTFS-URL eintragen.');try{localStorage.setItem('lj2-custom-url',officialUrl);}catch{}}
@@ -313,6 +321,17 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeAutoR
 setInterval(maybeAutoRefresh,30*60*1000);
 restoreCachedFeed();
 })();
+</script>
+<script>
+(async()=>{const $=i=>document.getElementById(i),say=t=>$('cityStatus').textContent=t;let F=[];
+try{F=await(await fetch('feeds.json')).json()}catch{say('feeds.json fehlt im Ordner.')}
+$('city').oninput=()=>{const q=$('city').value.toLowerCase();$('cities').replaceChildren(...F.filter(f=>f[1].toLowerCase().includes(q)).slice(0,30).map(f=>new Option(f[1])))};
+$('cityGo').onclick=async()=>{const q=$('city').value.trim().toLowerCase(),f=F.find(f=>f[1].toLowerCase()===q)||F.find(f=>q&&f[1].toLowerCase().includes(q));
+ if(!f)return say('Keine Stadt gefunden. Probiere die englische Schreibweise.');$('city').value=f[1];
+ for(const u of[f[2],`https://files.mobilitydatabase.org/mdb-${f[0]}/latest.zip`,f[3]]){if(!u)continue;try{say('Lade Fahrplan …');const r=await fetch(u);if(!r.ok)continue;const b=await r.blob();if(new Uint8Array(await b.slice(0,1).arrayBuffer())[0]!==80)continue;
+   $('date').value||($('date').value=new Date().toLocaleDateString('sv'));$('start').value='';window.ljHub='';$('go').disabled=true;await window.ljLoad(b,'city-'+f[0],{name:f[1],url:u,fetchedAt:Date.now(),source:'Netzwerk'});
+   say('Fahrplan wird gelesen …');const t=setInterval(()=>{if(!window.ljHub||$('go').disabled)return;clearInterval(t);$('start').value=window.ljHub;say('Start: '+window.ljHub+'. Suche läuft, Ergebnis unten.');$('go').click()},500);return}catch(e){console.warn(u,e)}}
+ say('Der Browser konnte diesen Fahrplan nicht laden. ZIP hier herunterladen und unter „Datei-Upload“ wählen: '+(f[3]||f[2]))}})();
 </script>
 </body>
 </html>
