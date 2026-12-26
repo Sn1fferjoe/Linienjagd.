@@ -5,6 +5,25 @@ let archive = null;
 let network = null;
 let cancelled = false;
 
+// Cache bereits aufgebauter Betriebstage. Die Speichergrenze ist eine Schätzung,
+// weil JavaScript die tatsächliche Heap-Größe einzelner Objekte nicht offenlegt.
+const networkCache = new Map();
+let networkCacheBytes = 0;
+const NETWORK_CACHE_MAX_BYTES = 32 * 1024 * 1024;
+
+function estimateNetworkCacheBytes(net) {
+  return (net.connections?.length || 0) * 320
+    + (net.stops?.length || 0) * 160
+    + (net.lines?.length || 0) * 512
+    + (net.transferRows?.length || 0) * 96
+    + (net.pathwayRows?.length || 0) * 64;
+}
+
+function clearNetworkCache() {
+  networkCache.clear();
+  networkCacheBytes = 0;
+}
+
 const send = (type, data = {}) => self.postMessage({ type, ...data });
 const asInt = (v, fallback = 0) => v === '' || v == null || !Number.isFinite(Number(v)) ? fallback : Number(v);
 const gtfsTime = value => {
@@ -101,7 +120,7 @@ function isBus(type) {
 // Folgetag anhängen, damit Touren über Mitternacht (bis 47:59) möglich sind.
 let loadOptions={};
 const pause=()=>new Promise(r=>{if(typeof MessageChannel!=='function')return setTimeout(r,0);const m=new MessageChannel();m.port1.onmessage=()=>{m.port1.close();r()};m.port2.postMessage(0)});
-async function buildNetwork(options) {
+async function buildNetworkUncached(options) {
   const net=await buildDay(options);
   net.nextDay=!!options.nextDay; if(!options.nextDay)return net;
   const next=new Date(options.date+'T12:00:00Z'); next.setUTCDate(next.getUTCDate()+1);
@@ -114,6 +133,40 @@ async function buildNetwork(options) {
   }catch(e){}
   return net;
 }
+
+// Bereits berechnete Netze für spätere Datumswechsel wiederverwenden.
+// Die Map-Reihenfolge dient als LRU: zuletzt verwendete Einträge stehen am Ende.
+async function buildNetwork(options) {
+  const key = `${options.date || ''}|${options.nextDay ? '1' : '0'}`;
+  const cached = networkCache.get(key);
+
+  if (cached) {
+    networkCache.delete(key);
+    networkCache.set(key, cached);
+    cached.network.meta.cacheHit = true;
+    send('status', { message: 'Fahrplan aus dem Zwischenspeicher geladen.' });
+    return cached.network;
+  }
+
+  const built = await buildNetworkUncached(options);
+  built.meta.cacheHit = false;
+
+  const bytes = estimateNetworkCacheBytes(built);
+  if (bytes > 0 && bytes <= NETWORK_CACHE_MAX_BYTES) {
+    while (networkCache.size && networkCacheBytes + bytes > NETWORK_CACHE_MAX_BYTES) {
+      const oldestKey = networkCache.keys().next().value;
+      const oldest = networkCache.get(oldestKey);
+      networkCache.delete(oldestKey);
+      networkCacheBytes = Math.max(0, networkCacheBytes - (oldest?.bytes || 0));
+    }
+
+    networkCache.set(key, { network: built, bytes });
+    networkCacheBytes += bytes;
+  }
+
+  return built;
+}
+
 async function buildDay(options) {
   const started = performance.now();
   const day = options.date;
@@ -728,6 +781,7 @@ self.onmessage = async event => {
   try {
     if (msg.type==='cancel') { cancelled=true; return; }
     if (msg.type==='load') {
+      clearNetworkCache();
       cancelled=false;
       send('status',{message:'GTFS-Archiv wird entpackt und geprüft …'});
       archive=await JSZip.loadAsync(msg.buffer,{checkCRC32:false});
