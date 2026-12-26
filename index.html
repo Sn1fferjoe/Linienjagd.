@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d2932">
+<title>Linienjagd 2.0</title>
+<style>
+:root{color-scheme:light dark;--bg:#eef3f4;--panel:#fff;--ink:#14272e;--muted:#587078;--line:#087f8d;--line2:#0b5965;--accent:#ffbd32;--good:#19734e;--warn:#9b5b00;--bad:#a52e32;--border:#c8d7da;--shadow:0 8px 24px #0b303c12;font:16px/1.45 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+@media(prefers-color-scheme:dark){:root{--bg:#101c21;--panel:#192a31;--ink:#e7f0f2;--muted:#aec0c5;--line:#4fc2cb;--line2:#245e68;--accent:#ffc44b;--good:#65d49c;--warn:#ffca70;--bad:#ff9297;--border:#36505a;--shadow:0 8px 24px #0003}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}main{max-width:980px;margin:auto;padding:clamp(12px,3vw,28px)}header{display:flex;align-items:end;justify-content:space-between;gap:12px;margin-bottom:18px}h1{font-size:clamp(2rem,6vw,3.1rem);line-height:1;margin:0;font-weight:900;letter-spacing:-.06em}h1 span{color:var(--line)}header p{max-width:390px;margin:0;color:var(--muted);font-size:.92rem}.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;margin:12px 0;box-shadow:var(--shadow)}.card h2{font-size:1.08rem;margin:0 0 12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.wide{grid-column:1/-1}label{display:block;font-size:.87rem;font-weight:700;color:var(--muted)}input,select,button{font:inherit}input:not([type=checkbox]),select{display:block;width:100%;min-height:44px;margin-top:5px;padding:9px 11px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--ink);min-width:0}input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--line)}.check{display:flex;align-items:center;gap:8px;color:var(--ink);font-weight:600;margin-top:8px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}button{min-height:42px;padding:9px 14px;border:1px solid var(--line);border-radius:10px;background:var(--line);color:#fff;font-weight:800;cursor:pointer}button.secondary{background:transparent;color:var(--ink)}button.danger{border-color:var(--bad);background:transparent;color:var(--bad)}button:disabled{opacity:.45;cursor:not-allowed}.note{font-size:.84rem;color:var(--muted);margin:9px 0 0}.status{white-space:pre-wrap;margin:0;color:var(--muted);font-size:.9rem}.status.error{color:var(--bad)}.status.success{color:var(--good)}.meta{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}.metric{background:var(--bg);padding:10px;border-radius:10px;min-width:0}.metric b{display:block;font-size:1.15rem;font-variant-numeric:tabular-nums}.metric small{display:block;color:var(--muted)}.pill{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:99px;padding:3px 9px;margin:3px 4px 3px 0;font-size:.78rem;color:var(--muted)}.pill.ok{color:var(--good);border-color:var(--good)}.pill.warn{color:var(--warn);border-color:var(--warn)}.pill.bad{color:var(--bad);border-color:var(--bad)}progress{display:block;width:100%;height:13px;margin:10px 0;accent-color:var(--line)}#lineChips{display:flex;flex-wrap:wrap;gap:6px;max-height:260px;overflow:auto;padding:6px 0}.line-chip{min-height:34px;padding:5px 9px;font-size:.83rem;background:var(--bg);color:var(--ink);border-color:var(--border);font-weight:650}.line-chip.excluded{text-decoration:line-through;opacity:.45}.line-chip.no-service{border-style:dashed}.line-chip:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}ol#route{list-style:none;padding:0;margin:12px 0 0}#route li{position:relative;border-left:4px solid var(--line);padding:8px 12px 12px;margin:0 0 8px;background:var(--bg);border-radius:0 10px 10px 0}#route li .time{font-weight:900;font-variant-numeric:tabular-nums}#route li .line{font-size:1.06rem;font-weight:850}#route li small{display:block;color:var(--muted)}.transfer{color:var(--warn);font-size:.84rem;margin:5px 0}.hidden{display:none!important}.small{font-size:.8rem;color:var(--muted)}.links a{color:var(--line);text-decoration-thickness:1px;text-underline-offset:3px}details summary{cursor:pointer;font-weight:750}.validation{border-left:4px solid var(--good);padding:8px 12px;background:var(--bg);border-radius:0 9px 9px 0}.validation.invalid{border-color:var(--bad)}footer{padding:12px 2px 25px;color:var(--muted);font-size:.8rem}#rtMessages{margin-top:6px}.urlrow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}.bar{height:7px;border-radius:99px;background:var(--border);overflow:hidden}.bar>i{display:block;height:100%;width:0;background:var(--line);transition:width .2s}@media(max-width:620px){header{display:block}header p{margin-top:10px}.meta{grid-template-columns:repeat(2,minmax(0,1fr))}.grid{grid-template-columns:1fr}.wide{grid-column:auto}.card{padding:13px}button{flex:1}.urlrow{grid-template-columns:1fr}}
+</style>
+
+</head>
+<body>
+<main>
+<header><div><h1>Linien<span>jagd</span> 2.0</h1><div class="small">GTFS · Connection Scan · Web Worker</div></div><p>Versuche, an einem Betriebstag möglichst jede reguläre Linie mindestens einmal zu fahren. Ergebnisse bleiben lokal auf diesem Gerät.</p></header>
+
+<section class="card" aria-labelledby="dataTitle">
+<h2 id="dataTitle">1. Fahrplandaten</h2>
+<div class="grid">
+<label>Verkehrsnetz
+<select id="feedChoice"><option value="winnipeg">Winnipeg Transit</option><option value="vbb">VBB Berlin-Brandenburg</option><option value="custom">Eigene GTFS-URL</option></select></label>
+<label id="customFeedWrap" class="hidden">GTFS-Download-URL<input id="customFeedUrl" type="url" placeholder="https://…/feed.zip" autocomplete="url"></label>
+<label class="wide">Manueller GTFS-ZIP-Upload<input id="file" type="file" accept=".zip,application/zip"></label>
+</div>
+<div class="actions"><button id="fetchFeed">Aktuelle Daten laden</button><button id="clearCache" class="secondary">Lokalen Cache löschen</button></div>
+<label class="check"><input id="autoUpdate" type="checkbox" checked> Beim Start und danach spätestens alle 12 Stunden automatisch aktualisieren</label>
+<p id="feedStatus" class="status" role="status">Noch kein Fahrplan geladen. Automatische Downloads hängen von Erreichbarkeit und CORS der Quelle ab.</p>
+<div id="feedMeta" class="hidden"></div>
+<details class="links"><summary>Quellen und Einschränkungen</summary><p class="note">Winnipeg Transit: offizieller statischer GTFS-Feed. Die offizielle Echtzeit-Schnittstelle ist eine eigene API, kein bestätigter öffentlicher GTFS-Realtime-Feed; sie wird hier deshalb nicht als GTFS-RT ausgegeben. <a href="https://gtfs.winnipegtransit.com/google_transit.zip" target="_blank" rel="noreferrer">GTFS herunterladen</a> · <a href="https://api.winnipegtransit.com/home/api/v4" target="_blank" rel="noreferrer">Winnipeg API-Dokumentation</a>.</p><p class="note">VBB: offizielle GTFS-Datensatzseite und GTFS-RT-Feed. Der VBB meldet derzeit eingeschränkte Echtzeitdaten-Abdeckung. <a href="https://unternehmen.vbb.de/digitale-services/datensaetze" target="_blank" rel="noreferrer">VBB-Datensätze</a> · <a href="https://production.gtfsrt.vbb.de/data" target="_blank" rel="noreferrer">VBB GTFS-RT</a>.</p><p class="note">Einige Server blockieren Browserzugriffe per CORS. In diesem Fall kann ein lokaler Proxy nötig sein; eine Fehlermeldung bedeutet nicht, dass der Feed nicht existiert.</p></details>
+</section>
+
+<section class="card" aria-labelledby="rtTitle">
+<h2 id="rtTitle">2. Echtzeitdaten (optional)</h2>
+<div class="grid">
+<label class="wide">GTFS-Realtime-Feed-URL<input id="rtUrl" type="url" placeholder="Wird für unterstützte Netze automatisch gesetzt"></label>
+</div>
+<div class="actions"><button id="testRt" class="secondary">Echtzeitdaten prüfen</button></div>
+<p id="rtStatus" class="status">Noch keine Echtzeitdaten geladen. Es werden nur statische Fahrplandaten verwendet.</p>
+<div id="rtMessages"></div>
+<p class="note">Trip Updates können Zeiten verändern oder Fahrten stornieren. Aktive Service Alerts vom Typ NO_SERVICE sperren betroffene Linien bzw. Einstiegs-/Ausstiegshalte. Andere Alert-Typen und Vehicle Positions werden angezeigt, aber nicht als zusätzliche Fahrten optimiert. Echtzeitdaten gelten nur für den aktuellen Betriebstag.</p>
+</section>
+
+<section class="card" aria-labelledby="settingsTitle">
+<h2 id="settingsTitle">3. Tour konfigurieren</h2>
+<div class="grid">
+<label>Starthaltestelle<input id="start" list="stopNames" placeholder="Erst Fahrplan laden" autocomplete="off"></label>
+<label>Zielhaltestelle (optional)<input id="destination" list="stopNames" placeholder="Beliebiger Endpunkt" autocomplete="off"><datalist id="stopNames"></datalist></label>
+<label>Datum<input id="date" type="date"></label>
+<label>Startzeit<input id="t0" type="text" value="06:00" inputmode="numeric" placeholder="06:00" pattern="[0-9]{1,2}:[0-9]{2}"></label>
+<label>Späteste Endzeit<input id="t1" type="text" value="23:59" inputmode="numeric" placeholder="23:59" pattern="[0-9]{1,2}:[0-9]{2}"></label>
+<label>Umstiegspuffer (Minuten)<input id="buf" type="number" value="3" min="0" max="120" step="1"></label>
+<label>Gehgeschwindigkeit (km/h)<input id="spd" type="number" value="4" min="1" max="8" step="0.5"></label>
+<label>Max. Fußweg pro Umstieg (m)<input id="walk" type="number" value="400" min="0" max="3000" step="25"></label>
+<label>Suchzeit (Sekunden)<input id="sec" type="number" value="60" min="5" max="300" step="5"></label>
+<label class="wide">Suchbreite pro Haltestelle<input id="beam" type="number" value="6" min="6" max="30" step="1"></label>
+</div>
+<label class="check"><input id="rail" type="checkbox"> Bahnen, Fähren und weitere Verkehrsmittel mitzählen</label>
+<p class="note">Fahrplanzeiten über Mitternacht wie 25:10 werden unterstützt. Das Datum bezieht sich auf den GTFS-Betriebstag in der Zeitzone des Verkehrsunternehmens.</p>
+<div class="actions"><button id="go" disabled>Tour suchen</button><button id="stop" class="danger" disabled>Suche abbrechen</button></div>
+<p id="searchStatus" class="status" role="status">Warte auf GTFS-Daten.</p>
+<div id="progressWrap" class="hidden"><div class="bar"><i id="progressBar"></i></div><progress id="progress" max="100" value="0"></progress><div id="progressText" class="small"></div></div>
+</section>
+
+<section class="card" aria-labelledby="linesTitle">
+<h2 id="linesTitle">Linienauswahl</h2>
+<p class="note">Tippe eine Linie an, um sie aus- oder wieder einzuschließen. Die Gesamtzahl bezieht sich auf Linien mit aktivem Service am gewählten Tag.</p>
+<label>Linien filtern<input id="lineFilter" type="search" placeholder="Liniennummer oder Betreiber"></label>
+<div id="lineChips"><span class="small">Nach dem Import werden die Linien hier angezeigt.</span></div>
+</section>
+
+<section class="card" aria-labelledby="resultTitle">
+<h2 id="resultTitle">4. Ergebnis</h2>
+<div id="stats" class="meta hidden"></div>
+<p id="resultStatus" class="status">Noch keine Suche ausgeführt.</p>
+<div id="validation" class="hidden"></div>
+<ol id="route"></ol>
+<div class="actions"><button id="copy" class="secondary" disabled>Route kopieren</button><button id="export" disabled>Route exportieren</button></div>
+<details id="missingWrap" class="hidden"><summary>Fehlende Linien anzeigen</summary><div id="missing" class="note"></div></details>
+</section>
+<footer>Linienjagd 2.0 · Heuristische Optimierung, kein mathematischer Optimalitätsbeweis. Unvollständige Ergebnisse beweisen nicht, dass eine vollständige Tour unmöglich ist. Fußwege, Echtzeitabdeckung und betriebliche Regeln können vom tatsächlichen Betrieb abweichen.</footer>
+</main>
+<script>
+(() => {
+'use strict';
+const $=id=>document.getElementById(id);
+const FEEDS={
+  winnipeg:{id:'winnipeg-static',name:'Winnipeg Transit',url:'https://gtfs.winnipegtransit.com/google_transit.zip',timezone:'America/Winnipeg',rt:'',rtNote:'Winnipeg stellt eine separate API bereit, aber keinen bestätigten öffentlichen GTFS-Realtime-Protobuf-Endpunkt. Hier wird deshalb kein RT-Feed erfunden.'},
+  vbb:{id:'vbb-static',name:'VBB Berlin-Brandenburg',url:'https://unternehmen.vbb.de/gtfs',timezone:'Europe/Berlin',rt:'https://production.gtfsrt.vbb.de/data',rtNote:'Der VBB meldet eine eingeschränkte Datenabdeckung seit 04.06.2026. Das Feed-Limit liegt bei 7 Anfragen/Minute (2/Minute ohne Komprimierung); Linienjagd fragt höchstens einmal pro Minute ab.'}
+};
+const DB_NAME='linienjagd-2-cache', DB_STORE='feeds';
+const LOCAL_PROXY=location.port==='8787'&&(location.hostname==='127.0.0.1'||location.hostname==='localhost');
+const proxyUrl=(key,official)=>LOCAL_PROXY?'/api/'+key:official;
+let worker=null, activeBlob=null, activeFeedId=null, networkData=null, stopNameByIndex=[], currentResult=null, excluded=new Set(), realtimeData=null, realtimeFetchedAt=0, realtimeSummary=null, sourceInfo=null, searchActive=false, datePinned=false;
+let settingsTimer=null, lastAutoRefresh=0, autoRefreshing=false;
+const localDate=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+$('date').value=todayAtZone(FEEDS.winnipeg.timezone);
+function dbOpen(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(DB_STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function dbGet(id){const db=await dbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readonly'),r=tx.objectStore(DB_STORE).get(id);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error);tx.oncomplete=()=>db.close();});}
+async function dbPut(value){const db=await dbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put(value);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});}
+async function dbDelete(id){const db=await dbOpen();return new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).delete(id);tx.oncomplete=()=>{db.close();resolve();};tx.onerror=()=>{db.close();reject(tx.error);};});}
+function setStatus(id,text,kind=''){const el=$(id);el.textContent=text;el.className='status'+(kind?' '+kind:'');}
+function parseClock(value){const m=/^(\d{1,2}):(\d{2})$/.exec((value||'').trim());if(!m||+m[2]>59||+m[1]>99)throw new Error('Zeit bitte als HH:MM eingeben. Für Zeiten nach Mitternacht sind Werte wie 25:10 erlaubt (bis 99:59).');return +m[1]*3600 + +m[2]*60;}
+function fmtTime(sec){if(!Number.isFinite(sec))return '–';const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60);return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');}
+function fmtDuration(sec){const s=Math.max(0,Math.round(sec||0));return Math.floor(s/3600)+' h '+String(Math.floor(s%3600/60)).padStart(2,'0')+' min';}
+function importOptions(){return {date:$('date').value};}
+function workerReady(){if(worker)return worker;try{worker=new Worker('./linienjagd-worker.js');}catch(e){throw new Error('Web Worker konnte nicht gestartet werden. Öffne die Anwendung über den lokalen Server (siehe README), nicht direkt als file://-Datei.');}
+ worker.onmessage=onWorkerMessage;worker.onerror=e=>{setStatus('searchStatus','Worker-Fehler: '+(e.message||'Unbekannter Fehler'),'error');searchActive=false;$('go').disabled=!networkData;$('stop').disabled=true;};return worker;}
+function onWorkerMessage(e){const m=e.data||{};
+ if(m.type==='status'){setStatus('feedStatus',m.message);return;}
+ if(m.type==='error'){const msg=m.message||'Unbekannter Fehler';setStatus(searchActive?'searchStatus':'feedStatus',msg,'error');searchActive=false;$('go').disabled=!networkData;$('stop').disabled=true;return;}
+ if(m.type==='loaded'){
+   // When the user has not explicitly pinned a date, use the network's own
+   // service timezone (important for custom feeds and networks outside Winnipeg).
+   if(!datePinned&&m.meta?.timezone&&m.meta.timezone!=='unbekannt'){
+     const zoneDate=todayAtZone(m.meta.timezone);
+     if($('date').value!==zoneDate){
+       $('date').value=zoneDate;networkData=null;$('go').disabled=true;
+       setStatus('feedStatus','Zeitzone des Fahrplans erkannt ('+m.meta.timezone+'). Betriebstag wird angepasst …');
+       worker.postMessage({type:'rebuild',options:importOptions()});return;
+     }
+   }
+   networkData=m;stopNameByIndex=m.stops.map(s=>s.name);excluded.clear();$('go').disabled=false;$('start').disabled=false;
+   $('stop').disabled=true;searchActive=false;
+   $('stopNames').replaceChildren(...m.stopNames.map(n=>new Option(n)));
+   if(!$('start').value && m.stopNames.length)$('start').value=m.stopNames[0];
+   renderLines();renderFeedMeta(m.meta);
+   const sourceDate=sourceInfo?.fetchedAt?new Date(sourceInfo.fetchedAt).toLocaleString('de-DE'):'nicht bekannt';
+   const ageDays=sourceInfo?.fetchedAt?(Date.now()-sourceInfo.fetchedAt)/86400000:null;
+   setStatus('feedStatus','GTFS erfolgreich importiert: '+m.meta.stopCount.toLocaleString('de-DE')+' Haltestellen, '+m.meta.lineCount.toLocaleString('de-DE')+' aktive Linien, '+m.meta.importedTrips.toLocaleString('de-DE')+' Fahrten. Import: '+m.meta.importMs+' ms. Daten geladen: '+sourceDate+(sourceInfo?.source==='lokaler Cache'?' (lokaler Cache)':'')+(ageDays!=null&&ageDays>7?' · WARNUNG: Cache älter als 7 Tage.':'') ,'success');
+   setStatus('searchStatus','Bereit. Wähle Start, Zeitfenster und Verkehrsmittel.');
+   return;
+ }
+ if(m.type==='progress'){
+   const best=m.best;const pct=best?Math.min(100,100*best.coverage/Math.max(1,best.targetCount)):0;
+   $('progressWrap').classList.remove('hidden');$('progress').value=pct;$('progressBar').style.width=pct+'%';
+   $('progressText').textContent='Durchlauf '+m.iteration+' · '+m.scanned.toLocaleString('de-DE')+' geprüfte Verbindungen · '+(best?best.coverage+'/'+best.targetCount+' Linien':'noch keine Route')+' · '+fmtDuration(m.elapsedMs/1000);
+   if(best)setStatus('searchStatus','Suche läuft: bisher '+best.coverage+' von '+best.targetCount+' Linien.');
+   return;
+ }
+ if(m.type==='result'){
+   currentResult=m.result;searchActive=false;$('go').disabled=false;$('stop').disabled=true;
+   renderResult(m.result);return;
+ }
+}
+function renderFeedMeta(meta){
+ const box=$('feedMeta');box.classList.remove('hidden');
+ const dateText=meta.feedVersion?'Version '+meta.feedVersion:'Keine feed_version.txt-Angabe';
+ box.innerHTML='';
+ const validity=meta.feedStart||meta.feedEnd?' · Feed-Zeitraum: '+(meta.feedStart||'offen')+' bis '+(meta.feedEnd||'offen'):'';
+ const p=document.createElement('p');p.className='note';p.textContent='Quelle: '+(meta.publisher||meta.agency)+' · '+dateText+' · Zeitzone: '+meta.timezone+' · Betriebstag: '+meta.serviceDate+validity+(sourceInfo?.url?' · Quelle: '+sourceInfo.url:'');
+ box.append(p);
+ const grid=document.createElement('div');grid.className='meta';
+ [['Haltestellen',meta.stopCount],['Linien',meta.lineCount],['Fahrten',meta.importedTrips],['Verbindungen',meta.connections]].forEach(([k,v])=>{const d=document.createElement('div');d.className='metric';const b=document.createElement('b');b.textContent=Number(v).toLocaleString('de-DE');const sm=document.createElement('small');sm.textContent=k;d.append(b,sm);grid.append(d);});box.append(grid);
+ if(sourceInfo?.refreshError){const w=document.createElement('p');w.className='note';w.textContent='Automatische Aktualisierung fehlgeschlagen: '+sourceInfo.refreshError+' Der gespeicherte Datensatz wird weiterverwendet.';box.append(w);}
+ if(meta.warnings?.length){const w=document.createElement('p');w.className='note';w.textContent='Hinweise: '+meta.warnings.join(' ');box.append(w);}
+}
+function renderLines(){
+ const filter=$('lineFilter').value.trim().toLocaleLowerCase(),container=$('lineChips');container.replaceChildren();
+ if(!networkData?.lines?.length){container.textContent='Keine Linien geladen.';return;}
+ const shown=networkData.lines.filter(l=>(l.label+' '+l.agency+' '+l.typeLabel).toLocaleLowerCase().includes(filter));
+ const fragment=document.createDocumentFragment();
+ for(const line of shown){const b=document.createElement('button');b.type='button';b.className='line-chip'+(excluded.has(line.key)?' excluded':'')+(!line.hasConnections?' no-service':'');b.textContent=line.label+(line.hasConnections?'':' · keine Fahrt');b.title=line.agency+' · '+line.typeLabel+' · tippen zum Aus-/Einschließen';b.setAttribute('aria-pressed',String(!excluded.has(line.key)));b.onclick=()=>{excluded.has(line.key)?excluded.delete(line.key):excluded.add(line.key);renderLines();};fragment.append(b);}
+ container.append(fragment);
+ const info=document.createElement('p');info.className='small';info.textContent=shown.length+' von '+networkData.lines.length+' Linien angezeigt · '+excluded.size+' ausgeschlossen';container.append(info);
+}
+$('lineFilter').addEventListener('input',renderLines);
+async function loadBlob(blob,feedId,info){
+ if(!blob||blob.size===0)throw new Error('Die heruntergeladene Datei ist leer.');
+ activeBlob=blob;activeFeedId=feedId;sourceInfo=info||{};try{localStorage.setItem('lj2-active-feed',feedId);}catch{}networkData=null;currentResult=null;excluded.clear();realtimeData=null;realtimeSummary=null;
+ setStatus('feedStatus','GTFS-ZIP wird an den Worker übergeben …');$('go').disabled=true;$('stop').disabled=true;
+ const w=workerReady(),buffer=await blob.arrayBuffer();w.postMessage({type:'load',buffer,options:importOptions()},[buffer]);
+}
+async function autoLoad(){
+ const choice=$('feedChoice').value;let url,id,name,officialUrl;
+ if(choice==='custom'){officialUrl=$('customFeedUrl').value.trim();url=officialUrl;id='custom-'+officialUrl;name='Eigene Quelle';if(!url)throw new Error('Bitte eine GTFS-URL eintragen.');try{localStorage.setItem('lj2-custom-url',officialUrl);}catch{}}
+ else{const f=FEEDS[choice];officialUrl=f.url;url=proxyUrl('feed/'+choice,f.url);id=f.id;name=f.name;}
+ setStatus('feedStatus',name+': prüfe Datenquelle …');
+ const old=await dbGet(id);
+ let blob=null, fetchedAt=Date.now(), source='Netzwerk',refreshError='';
+ try{
+   const response=await fetch(url,{method:'GET',mode:'cors',cache:'no-cache',redirect:'follow',signal:AbortSignal.timeout(90000)});
+   if(!response.ok)throw new Error('HTTP '+response.status+' '+response.statusText);
+   const contentType=(response.headers.get('content-type')||'').toLowerCase();
+   blob=await response.blob();
+   if(contentType.includes('text/html')||blob.size<4)throw new Error('Die URL lieferte keine ZIP-Datei (Content-Type: '+(contentType||'unbekannt')+'). Nutze den Download-Link der Quelle und lade die ZIP manuell hoch.');
+   const head=new Uint8Array(await blob.slice(0,4).arrayBuffer());
+   if(!(head[0]===0x50&&head[1]===0x4b))throw new Error('Antwort ist keine GTFS-ZIP-Datei.');
+   const saved={id,blob,savedAt:fetchedAt,url:officialUrl,requestUrl:url,name,etag:response.headers.get('etag')||'',lastModified:response.headers.get('last-modified')||''};
+   await dbPut(saved);
+ }catch(err){
+   if(old?.blob){blob=old.blob;fetchedAt=old.savedAt;source='lokaler Cache';refreshError=err.message;}
+   else if(!LOCAL_PROXY&&choice!=='custom')throw new Error('Auf dieser Website blockiert der Browser den Direktdownload. Lade die ZIP unter '+officialUrl+' herunter und wähle sie beim manuellen Upload aus.');
+   else throw new Error('Download fehlgeschlagen: '+err.message+' Prüfe Internetverbindung, CORS oder verwende den manuellen ZIP-Upload.');
+ }
+ lastAutoRefresh=Date.now();
+ await loadBlob(blob,id,{name,url:officialUrl,requestUrl:url,fetchedAt,source,refreshError});
+}
+$('fetchFeed').onclick=async()=>{try{$('fetchFeed').disabled=true;await autoLoad();}catch(e){setStatus('feedStatus',e.message,'error');}finally{$('fetchFeed').disabled=false;}};
+$('feedChoice').onchange=()=>{
+ const choice=$('feedChoice').value;$('customFeedWrap').classList.toggle('hidden',choice!=='custom');
+ if(choice==='custom'&&!$('customFeedUrl').value)try{$('customFeedUrl').value=localStorage.getItem('lj2-custom-url')||'';}catch{}
+ if(!datePinned&&FEEDS[choice]?.timezone)$('date').value=todayAtZone(FEEDS[choice].timezone);
+ $('rtUrl').value=choice==='vbb'?proxyUrl('rt/vbb',FEEDS.vbb.rt):'';
+ setStatus('rtStatus',choice==='winnipeg'?FEEDS.winnipeg.rtNote:choice==='vbb'?FEEDS.vbb.rtNote:'Eigene GTFS-RT-URL optional eintragen.');
+};
+$('file').onchange=async e=>{const file=e.target.files?.[0];if(!file)return;try{await loadBlob(file,'manual-last',{name:file.name,url:'Manueller Upload',fetchedAt:Date.now(),source:'manueller Upload'});await dbPut({id:'manual-last',blob:file,savedAt:Date.now(),url:'manuell',name:file.name});}catch(err){setStatus('feedStatus','Upload fehlgeschlagen: '+err.message,'error');}};
+$('clearCache').onclick=async()=>{try{if(activeFeedId)await dbDelete(activeFeedId);await dbDelete('manual-last');try{localStorage.removeItem('lj2-active-feed');}catch{}setStatus('feedStatus','Lokale Cache-Dateien gelöscht. Ein bereits geladener Fahrplan bleibt bis zum Neuladen im Arbeitsspeicher.');}catch(e){setStatus('feedStatus','Cache konnte nicht gelöscht werden: '+e.message,'error');}};
+$('date').addEventListener('change',()=>{datePinned=true;if(!activeBlob||!worker)return;clearTimeout(settingsTimer);networkData=null;$('go').disabled=true;settingsTimer=setTimeout(()=>{setStatus('feedStatus','Betriebstag geändert. Fahrplan wird neu aufgebaut …');worker.postMessage({type:'rebuild',options:importOptions()});},250);});
+
+function longNumber(v){if(v==null)return null;if(typeof v==='number')return v;if(typeof v==='string')return Number(v);if(typeof v.toNumber==='function')return v.toNumber();return Number(v.low??v);}
+function translated(v){return typeof v==='string'?v:v?.translation?.map(x=>x.text).filter(Boolean).join(' / ')||'';}
+function todayAtZone(zone){try{const p=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day;}catch{return localDate();}}
+async function loadRealtime(){
+ const url=$('rtUrl').value.trim();if(!url){setStatus('rtStatus','Kein GTFS-Realtime-Feed konfiguriert. Es wird statischer Fahrplan verwendet.');return null;}
+ if(realtimeData&&Date.now()-realtimeFetchedAt<60000){const age=(realtimeData.ageSeconds??Infinity)+(Date.now()-realtimeFetchedAt)/1000;return {...realtimeData,ageSeconds:age,tripUpdatesStale:age>90,alertsStale:age>600,stale:age>90};}
+ if(realtimeFetchedAt&&Date.now()-realtimeFetchedAt<60000)return null;
+ setStatus('rtStatus','GTFS-Realtime-Feed wird abgerufen …');
+ try{
+   const resp=await fetch(url,{mode:'cors',cache:'no-store',signal:AbortSignal.timeout(20000)});if(!resp.ok)throw new Error('HTTP '+resp.status);
+   const buffer=await resp.arrayBuffer();let message;
+   const type=(resp.headers.get('content-type')||'').toLowerCase();
+   if(type.includes('json'))message=JSON.parse(new TextDecoder().decode(buffer));
+   else message=window.LinienjagdRealtime.decodeFeed(buffer);
+   const entities=message.entity||message.entities||[];const stopUpdates=[],cancelledTrips=[],tripDelays=[],vehiclePositions=[],serviceAlerts=[];let vehicles=0,alerts=0;const alertText=[];
+   for(const entity of entities){
+     if(entity.is_deleted||entity.isDeleted)continue;
+     const tu=entity.trip_update||entity.tripUpdate;
+     if(tu){const trip=tu.trip||{};const tripId=trip.trip_id||trip.tripId;if(tripId){if(Number(trip.schedule_relationship)===3)cancelledTrips.push(tripId);if(tu.delay!=null)tripDelays.push({tripId,delay:Number(tu.delay)});
+       for(const u of (tu.stop_time_update||tu.stopTimeUpdate||[]))stopUpdates.push({tripId,stopSequence:Number(u.stop_sequence??u.stopSequence),stopId:u.stop_id||u.stopId||'',arrivalTime:longNumber(u.arrival?.time),departureTime:longNumber(u.departure?.time),arrivalDelay:u.arrival?.delay==null?null:Number(u.arrival.delay),departureDelay:u.departure?.delay==null?null:Number(u.departure.delay),skipped:Number(u.schedule_relationship)===1});}}
+     const vehicle=entity.vehicle;
+     if(vehicle){vehicles++;const pos=vehicle.position||vehicle;const lat=Number(pos.latitude),lon=Number(pos.longitude);if(Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180)vehiclePositions.push({lat,lon,vehicleId:vehicle.vehicle?.id||vehicle.vehicle?.label||'',tripId:vehicle.trip?.trip_id||''});}
+     if(entity.alert){alerts++;const a=entity.alert,h=translated(a.header_text||a.headerText),d=translated(a.description_text||a.descriptionText),selectors=a.informed_entity||a.informedEntity||[],affected=selectors.map(x=>x.route_id||x.routeId||x.stop_id||x.stopId||x.trip?.trip_id||x.trip?.tripId).filter(Boolean);serviceAlerts.push({effect:Number(a.effect),informedEntity:selectors,activePeriods:(a.active_period||a.activePeriod||[]).map(x=>({start:longNumber(x.start),end:longNumber(x.end)}))});if(h||d)alertText.push((h||'Service Alert')+(d?' · '+d:'')+(affected.length?' · Betroffen: '+[...new Set(affected)].slice(0,5).join(', '):''));}
+   }
+   const headerTime=longNumber(message.header?.timestamp);const age=headerTime?Math.max(0,(Date.now()/1000-headerTime)):null;
+   const tripUpdatesStale=age==null||age>90,alertsStale=age==null||age>600;
+   realtimeData={stopUpdates,cancelledTrips,tripDelays,serviceAlerts,feedTimestamp:headerTime,ageSeconds:age,tripUpdatesStale,alertsStale,stale:tripUpdatesStale,vehicles,vehiclePositions,alerts,alertText};
+   realtimeFetchedAt=Date.now();realtimeSummary={vehicles,vehiclePositions,alerts,alertText,ageSeconds:age,entities:entities.length};
+   const liveVehicles=tripUpdatesStale?0:vehicles,liveAlerts=alertsStale?0:alerts;
+   setStatus('rtStatus','GTFS-RT geladen: '+entities.length+' Feed-Einträge · '+liveVehicles+' aktuelle Fahrzeugpositionen'+(vehiclePositions.length&&!tripUpdatesStale?' ('+vehiclePositions.length+' mit Koordinaten)':'')+' · '+liveAlerts+' aktuelle Service Alerts'+(age!=null?' · Feed-Alter '+Math.round(age)+' s':' · Zeitstempel fehlt'),tripUpdatesStale?'error':'success');
+   $('rtMessages').replaceChildren();
+   if(tripUpdatesStale){const p=document.createElement('p');p.className='note';p.textContent='Trip Updates und Fahrzeugpositionen werden nicht angewendet: Feed-Zeitstempel fehlt oder ist älter als 90 Sekunden.';$('rtMessages').append(p);}
+   if(!tripUpdatesStale){for(const v of vehiclePositions.slice(0,8)){const p=document.createElement('p');p.className='note';p.textContent='Fahrzeug '+(v.vehicleId||v.tripId||'ohne ID')+': '+v.lat.toFixed(5)+', '+v.lon.toFixed(5);$('rtMessages').append(p);}}
+   if(!alertsStale){for(const text of alertText.slice(0,8)){const p=document.createElement('p');p.className='note';p.textContent=text;$('rtMessages').append(p);}}
+   else if(alerts){const p=document.createElement('p');p.className='note';p.textContent='Service Alerts sind älter als 10 Minuten oder haben keinen Feed-Zeitstempel und werden nicht als aktuell angezeigt.';$('rtMessages').append(p);}
+   return realtimeData;
+ }catch(err){realtimeData=null;setStatus('rtStatus','Echtzeitdaten nicht verfügbar: '+err.message+'\nDie Suche läuft mit statischen Fahrplandaten weiter.','error');return null;}
+}
+$('testRt').onclick=async()=>{await loadRealtime();};
+function getSearchOptions(rt){
+ return {date:$('date').value,startName:$('start').value,endName:$('destination').value,startSeconds:parseClock($('t0').value),endSeconds:parseClock($('t1').value),bufferSeconds:Math.round(Number($('buf').value||0)*60),walkSpeed:Number($('spd').value||4),maxWalk:Number($('walk').value||0),searchMs:Math.round(Number($('sec').value||60)*1000),beamWidth:Number($('beam').value||14),includeRail:$('rail').checked,excluded:[...excluded],realtime:rt||null};
+}
+$('go').onclick=async()=>{
+ try{
+  if(!networkData)throw new Error('Bitte zuerst einen GTFS-Fahrplan laden.');
+  const opts0=getSearchOptions(null);if(!opts0.startName)throw new Error('Bitte eine Starthaltestelle auswählen.');if(opts0.endSeconds<=opts0.startSeconds)throw new Error('Die späteste Endzeit muss nach der Startzeit liegen.');
+  const rtUrl=$('rtUrl').value.trim();let rt=null;
+  if(rtUrl&&todayAtZone(networkData.meta.timezone)===$('date').value)rt=await loadRealtime(false);
+  else if(rtUrl)setStatus('rtStatus','Echtzeitdaten werden übersprungen: Das ausgewählte Datum ist nicht heute in der Zeitzone '+networkData.meta.timezone+'.');
+  const opts=getSearchOptions(rt);searchActive=true;currentResult=null;$('route').replaceChildren();$('stats').classList.add('hidden');$('validation').classList.add('hidden');$('missingWrap').classList.add('hidden');$('copy').disabled=true;$('export').disabled=true;$('go').disabled=true;$('stop').disabled=false;$('progressWrap').classList.remove('hidden');$('progress').value=0;$('progressBar').style.width='0%';
+  setStatus('searchStatus','Suche wird gestartet …');workerReady().postMessage({type:'search',options:opts});
+ }catch(e){setStatus('searchStatus',e.message,'error');}
+};
+$('stop').onclick=()=>{if(worker&&searchActive){worker.postMessage({type:'cancel'});setStatus('searchStatus','Abbruch angefordert …');$('stop').disabled=true;}};
+function renderResult(r){
+ const pct=Math.round(100*r.coverage/Math.max(1,r.targetCount));$('progress').value=pct;$('progressBar').style.width=pct+'%';$('progressText').textContent='Suche beendet · '+r.iterations+' Durchläufe · '+r.scannedConnections.toLocaleString('de-DE')+' geprüfte Verbindungen · '+r.elapsedMs+' ms';
+ setStatus('searchStatus',(r.complete?'Alle Linien gefunden. ':'Abdeckung: '+r.coverage+' von '+r.targetCount+' Linien. ')+(r.cancelled?'Suche manuell abgebrochen. ':'')+'Die Suche ist heuristisch; Optimalität ist nicht bewiesen.',r.complete?'success':'');
+ const stats=$('stats');stats.classList.remove('hidden');stats.replaceChildren();
+ [['Abdeckung',r.coverage+'/'+r.targetCount],['Fahrten',r.rides.length],['Umstiege',r.transfers],['Fußweg',(r.walkingMeters/1000).toFixed(2)+' km'],['Wartezeit',fmtDuration(r.waitingSeconds)],['Ende',fmtTime(r.endTime)],['Endhaltestelle',stopNameByIndex[r.endStopIndex]||'–'],['Dauer',fmtDuration(r.durationSeconds)],['Rechenzeit',(r.elapsedMs/1000).toFixed(1)+' s']].forEach(([k,v])=>{const d=document.createElement('div');d.className='metric';const b=document.createElement('b');b.textContent=v;const sm=document.createElement('small');sm.textContent=k;d.append(b,sm);stats.append(d);});
+ const val=$('validation');val.classList.remove('hidden');val.replaceChildren();const box=document.createElement('div');box.className='validation'+(!r.validation.valid?' invalid':'');const strong=document.createElement('b');strong.textContent=r.validation.valid?'Unabhängige Plausibilitätsprüfung: bestanden':'Validierung: Fehler gefunden';box.append(strong);
+ for(const msg of [...r.validation.errors,...r.validation.warnings]){const p=document.createElement('p');p.className='small';p.textContent=msg;box.append(p);}val.append(box);
+ const list=$('route');list.replaceChildren();
+ r.rides.forEach((ride,i)=>{
+  if(i>0){const prev=r.rides[i-1],walk=ride.walkBefore;const gap=ride.departure-prev.arrival;const p=document.createElement('p');p.className='transfer';if(ride.inSeatTransfer)p.textContent='↳ Weiterfahrt im Fahrzeug (GTFS In-seat-Transfer)';else{const from=walk?stopNameByIndex[walk.from]||'Haltestelle':'Umstieg';const to=walk?stopNameByIndex[walk.to]||'Haltestelle':'';p.textContent='↳ Umstieg: '+Math.round(gap/60)+' min'+(walk?' · '+Math.round(walk.meters)+' m Fußweg ('+from+' → '+to+')':'');}list.append(p);}
+  const li=document.createElement('li'),time=document.createElement('div'),line=document.createElement('div'),stops=document.createElement('small'),agency=document.createElement('small');time.className='time';time.textContent=fmtTime(ride.departure)+' – '+fmtTime(ride.arrival);line.className='line';line.textContent=ride.line+' · '+ride.typeLabel+(ride.approximate?' · Frequenz-Näherung':'');stops.textContent=(stopNameByIndex[ride.fromStop]||'?' )+' → '+(stopNameByIndex[ride.toStop]||'?' );agency.textContent=(ride.agency||'')+(ride.headsign?' · Richtung '+ride.headsign:'')+' · '+ride.segments+' Verbindungsabschnitte';li.append(time,line,stops,agency);list.append(li);
+ });
+ const covered=new Set(r.covered),missing=networkData.lines.filter(l=>( $('rail').checked || ['Bus'].includes(l.typeLabel))&&!excluded.has(l.key)&&!covered.has(l.key));
+ $('missing').textContent=missing.length?missing.map(l=>l.label+' ('+l.agency+')').join(' · '):'Keine fehlenden Linien.';$('missingWrap').classList.remove('hidden');
+ $('copy').disabled=false;$('export').disabled=false;
+}
+function makeExport(){if(!currentResult)return null;return {application:'Linienjagd 2.0',generatedAt:new Date().toISOString(),source:sourceInfo||null,serviceDate:$('date').value,timezone:networkData?.meta.timezone||null,startName:$('start').value,endName:$('destination').value||null,endStopName:stopNameByIndex[currentResult.endStopIndex]||null,heuristic:true,complete:currentResult.complete,coverage:currentResult.coverage,targetCount:currentResult.targetCount,metrics:{transfers:currentResult.transfers,walkingMeters:currentResult.walkingMeters,waitingSeconds:currentResult.waitingSeconds,endTime:fmtTime(currentResult.endTime),elapsedMs:currentResult.elapsedMs},validation:currentResult.validation,rides:currentResult.rides.map(r=>({...r,departureText:fmtTime(r.departure),arrivalText:fmtTime(r.arrival),fromName:stopNameByIndex[r.fromStop],toName:stopNameByIndex[r.toStop]})),missing:[...$('missing').textContent.split(' · ').filter(Boolean)]};}
+function textPlan(){const e=makeExport();if(!e)return '';return ['Linienjagd 2.0 – '+e.serviceDate,'Abdeckung: '+e.coverage+'/'+e.targetCount,'Endhaltestelle: '+(e.endStopName||'–'),'Umstiege: '+e.metrics.transfers+' · Fußweg: '+(e.metrics.walkingMeters/1000).toFixed(2)+' km · Ende: '+e.metrics.endTime,'',...e.rides.map((r,i)=>(i+1)+'. '+r.departureText+'–'+r.arrivalText+' '+r.line+' | '+r.fromName+' → '+r.toName) ,'','Validierung: '+(e.validation.valid?'bestanden':'Fehler')].join('\n');}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(textPlan());$('copy').textContent='Kopiert';}catch{setStatus('resultStatus','Kopieren vom Browser blockiert. Exportiere die Route als Datei.','error');}};
+$('export').onclick=()=>{const data=makeExport();if(!data)return;const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='linienjagd-'+data.serviceDate+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('rtUrl').value=$('feedChoice').value==='vbb'?proxyUrl('rt/vbb',FEEDS.vbb.rt):'';
+// Restore ordinary form settings, but never persist uploaded timetable data outside IndexedDB.
+try{const saved=JSON.parse(localStorage.getItem('lj2-settings')||'{}');for(const id of ['start','destination','t0','t1','buf','spd','walk','sec','beam'])if(saved[id])$(id).value=saved[id];datePinned=!!saved.datePinned;if(datePinned&&saved.date)$('date').value=saved.date;$('rail').checked=!!saved.rail;if(saved.autoUpdate!==undefined)$('autoUpdate').checked=!!saved.autoUpdate;}catch{}
+setInterval(()=>{try{const obj={};for(const id of ['start','destination','date','t0','t1','buf','spd','walk','sec','beam'])obj[id]=$(id).value;obj.rail=$('rail').checked;obj.datePinned=datePinned;obj.autoUpdate=$('autoUpdate').checked;localStorage.setItem('lj2-settings',JSON.stringify(obj));}catch{}},4000);
+async function restoreCachedFeed(){
+ try{
+  const id=localStorage.getItem('lj2-active-feed')||'';const cached=id?await dbGet(id):null;
+  if(cached?.blob){
+   if(id==='winnipeg-static')$('feedChoice').value='winnipeg';else if(id==='vbb-static')$('feedChoice').value='vbb';else if(id.startsWith('custom-')){$('feedChoice').value='custom';$('customFeedUrl').value=cached.url||localStorage.getItem('lj2-custom-url')||'';}
+   $('customFeedWrap').classList.toggle('hidden',$('feedChoice').value!=='custom');
+   if($('feedChoice').value==='vbb')$('rtUrl').value=proxyUrl('rt/vbb',FEEDS.vbb.rt);
+  }
+  const shouldRefresh=(LOCAL_PROXY||$('feedChoice').value==='custom')&&$('autoUpdate').checked&&id!=='manual-last'&&(!cached||Date.now()-cached.savedAt>12*60*60*1000)&&($('feedChoice').value!=='custom'||!!$('customFeedUrl').value.trim());
+  if(cached?.blob&&!shouldRefresh)await loadBlob(cached.blob,id,{name:cached.name||id,url:cached.url||'Lokaler Cache',fetchedAt:cached.savedAt,source:'lokaler Cache'});
+  if(shouldRefresh)await autoLoad();
+  else if(!cached&&$('feedChoice').value==='custom')setStatus('feedStatus','Noch kein Fahrplan geladen. Bitte GTFS-URL angeben oder ZIP manuell hochladen.');
+ }catch(e){setStatus('feedStatus','Automatischer Start/Download fehlgeschlagen: '+e.message,'error');}
+}
+async function maybeAutoRefresh(){
+ if(!$('autoUpdate').checked||($('feedChoice').value==='custom'&&!$('customFeedUrl').value.trim())||activeFeedId==='manual-last'||autoRefreshing||searchActive)return;
+ const age=Date.now()-(lastAutoRefresh||sourceInfo?.fetchedAt||0);
+ if(age<12*60*60*1000)return;
+ autoRefreshing=true;
+ try{await autoLoad();}catch(e){setStatus('feedStatus','Automatische Aktualisierung fehlgeschlagen: '+e.message,'error');}
+ finally{autoRefreshing=false;}
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeAutoRefresh();});
+setInterval(maybeAutoRefresh,30*60*1000);
+restoreCachedFeed();
+})();
+</script>
+</body>
+</html>
