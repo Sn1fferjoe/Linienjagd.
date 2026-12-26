@@ -28,64 +28,36 @@ function findFile(zip, name, required = false) {
 }
 
 // Streaming RFC-4180 parser: quoted commas/newlines and escaped quotes are supported.
-async function eachCsv(zip, name, onRow, required = false) {
+let bytesDone=0, bytesTotal=1, lastPost=0;
+function splitQuoted(l){const r=[];let f='',q=false;for(let i=0;i<l.length;i++){const c=l[i];if(q){if(c!=='"')f+=c;else if(l[i+1]==='"'){f+='"';i++}else q=false}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else f+=c}r.push(f);return r}
+// Schneller CSV-Leser: entpackt mit dem Browser-eigenen Entpacker und überspringt inaktive Fahrten früh.
+async function eachCsv(zip, name, onRow, required = false, filter = null) {
   const file = findFile(zip, name, required);
   if (!file) return;
-  let headers = null, field = '', row = [], inQuotes = false, quotePending = false;
-  let first = true, rowCount = 0, pendingCR = false;
-  const decoder = new TextDecoder('utf-8');
-  const flushRow = () => {
-    row.push(field); field = '';
-    if (first) {
-      headers = row.map((v, i) => (i === 0 ? v.replace(/^\uFEFF/, '') : v).trim());
-      first = false;
-    } else if (row.length > 1 || row[0] !== '') {
-      const obj = Object.create(null);
-      for (let i = 0; i < headers.length; i++) obj[headers[i]] = row[i] ?? '';
-      onRow(obj); rowCount++;
-    }
-    row = [];
+  let headers=null, col=-1, pending='', rest='';
+  const emit=line=>{
+    if(pending){line=pending+'\n'+line;pending='';}
+    if(line.charCodeAt(line.length-1)===13)line=line.slice(0,-1);
+    if(!line)return;
+    let row;
+    if(line.indexOf('"')<0)row=line.split(',');
+    else{ if((line.split('"').length&1)===0){pending=line;return;} row=splitQuoted(line); }
+    if(!headers){headers=row.map((v,i)=>(i===0?v.replace(/^\uFEFF/,''):v).trim());if(filter)col=headers.indexOf(filter.col);return;}
+    if(col>=0&&!filter.keep.has(row[col]))return;
+    const obj={};for(let i=0;i<headers.length;i++)obj[headers[i]]=row[i]??'';onRow(obj);
   };
-  const process = text => {
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (pendingCR) { pendingCR = false; if (ch === '\n') continue; }
-      if (inQuotes && quotePending) {
-        if (ch === '"') { field += '"'; quotePending = false; continue; }
-        inQuotes = false; quotePending = false;
-      }
-      if (inQuotes) {
-        if (ch === '"') quotePending = true;
-        else field += ch;
-      } else if (ch === '"' && field.length === 0) {
-        inQuotes = true;
-      } else if (ch === ',') {
-        row.push(field); field = '';
-      } else if (ch === '\n') {
-        flushRow();
-      } else if (ch === '\r') {
-        flushRow(); pendingCR = true;
-      } else {
-        field += ch;
-      }
-    }
+  const decoder=new TextDecoder('utf-8');
+  const feed=chunk=>{
+    const parts=(rest+decoder.decode(chunk,{stream:true})).split('\n');rest=parts.pop();for(const p of parts)emit(p);
+    bytesDone+=chunk.length;
+    if(performance.now()-lastPost>200){lastPost=performance.now();send('loadProgress',{pct:Math.min(99,100*bytesDone/bytesTotal)});}
   };
-  await new Promise((resolve, reject) => {
-    const stream = file.internalStream('uint8array');
-    stream.on('data', chunk => process(decoder.decode(chunk, { stream: true })));
-    stream.on('error', reject);
-    stream.on('end', () => {
-      try {
-        process(decoder.decode());
-        if (quotePending) { quotePending = false; inQuotes = false; }
-        if (inQuotes) throw new Error(name + '.txt enthält ein nicht geschlossenes CSV-Feld.');
-        if (field.length || row.length) flushRow();
-        resolve();
-      } catch (e) { reject(e); }
-    });
-    stream.resume();
-  });
-  return rowCount;
+  const d=file._data;
+  if(typeof DecompressionStream==='function'&&d?.compressedContent&&d.compression?.magic==='\x08\x00'){
+    const rd=new Blob([d.compressedContent]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    for(;;){const{value,done}=await rd.read();if(done)break;feed(value);}
+  } else await new Promise((resolve,reject)=>{const st=file.internalStream('uint8array');st.on('data',feed).on('error',reject).on('end',resolve).resume();});
+  rest+=decoder.decode(); if(rest)emit(rest);
 }
 
 function activeServices(day, calendars, exceptions) {
@@ -147,6 +119,7 @@ async function buildDay(options) {
   const day = options.date;
   if (!day) throw new Error('Bitte zuerst ein Datum auswählen.');
   const warnings = [];
+  bytesDone=0; bytesTotal=['agency','feed_info','calendar','calendar_dates','stops','routes','trips','stop_times','frequencies','transfers','pathways'].reduce((n,f)=>n+(findFile(archive,f,false)?._data?.uncompressedSize||0),0)||1;
   let feedInfo = {}, timezone = 'unbekannt', agencies = new Map();
   await eachCsv(archive, 'agency', g => {
     const id = g.agency_id || '__default__';
@@ -206,7 +179,7 @@ async function buildDay(options) {
     trip.events.push({ stop, seq:asInt(g.stop_sequence, trip.events.length), arr, dep,
       pickup:asInt(g.pickup_type, 0), dropoff:asInt(g.drop_off_type, 0),
       timepoint:asInt(g.timepoint, 1) });
-  }, true);
+  }, true, {col:'trip_id', keep:tripTable});
 
   const frequencies = new Map();
   await eachCsv(archive, 'frequencies', g => {
@@ -230,7 +203,6 @@ async function buildDay(options) {
     stairs:asInt(g.stair_count, 0)
   }));
   let shapePoints=0;
-  await eachCsv(archive, 'shapes', () => { shapePoints++; });
   if (agencyZones.length>1) warnings.push('Der GTFS-Datensatz enthält mehrere Agentur-Zeitzonen; Echtzeit-Zeitstempel werden derzeit anhand der ersten Agentur-Zeitzone interpretiert.');
   if (tripTable.size > 100000) warnings.push('Sehr viele Fahrten: Die Suche begrenzt die Zahl paralleler Zustände pro Haltestelle.');
   if (transferRows.some(x => x.type === 4 || x.type === 5 || x.fromTrip || x.toTrip || x.fromRoute || x.toRoute)) {
@@ -311,7 +283,7 @@ async function buildDay(options) {
       }
     }
   }
-  connections.sort((a,b)=>a.dep-b.dep || a.arr-b.arr || a.trip.localeCompare(b.trip));
+  connections.sort((a,b)=>a.dep-b.dep || a.arr-b.arr || (a.trip<b.trip?-1:a.trip>b.trip?1:0));
   const connectedLineKeys = new Set(connections.map(c=>c.lineKey));
   const lines = lineMeta.map((l,i)=>({...l, index:i, hasConnections:connectedLineKeys.has(l.key)}));
   if (!connections.length) throw new Error('Im gewählten Zeitraum existieren keine planmäßigen Verbindungen. Erweitere das Zeitfenster oder prüfe Datum und Feed.');
@@ -735,7 +707,7 @@ async function search(options) {
     // Zwischenergebnis sofort zeigen und aufhören, wenn sich nichts mehr tut.
     if(best&&best.count>shown){shown=best.count;lastGain=now;
       const part=resultFromLabel(best,net,iteration,Math.round(now-started),targetCount,baseBuffer,startSeconds,endSeconds,walkEdges,destinationStops);
-      part.complete=part.coverage===targetCount;send('partial',{result:part});}
+      part.complete=part.coverage===targetCount;part.scannedConnections=totalScanned;part.cancelled=false;part.optimality='heuristic';send('partial',{result:part});}
     if(best&&now-lastGain>(best.count===targetCount?4000:Math.max(15000,duration/3)))break;
     if (cancelled || now>=deadline) break;
     for(let i=0;i<penalty.length;i++)penalty[i]=penalty[i]*0.92+(passBest&&bitHas(passBest.mask,i)?0:0.6);
