@@ -1,0 +1,34 @@
+LINIENJAGD – STADTSUCHE / ONLINE-GTFS
+
+Enthaltene Dateien
+- city-search.js: Stadteingabe, Suche im vorhandenen feeds.json-Katalog und Zuordnung zum vorhandenen GTFS-Importer.
+- cloudflare-worker.js: aktualisierter, eingeschränkter CORS-Proxy mit /feed/catalog/{id}.
+
+1) GitHub-Dateien hochladen
+- Lege city-search.js im Root-Ordner deines Repositorys ab.
+- Ersetze cloudflare-worker.js im Root-Ordner.
+- Öffne index.html und suche im <head> diese Zeile:
+    <script defer src="./app.js"></script>
+  Füge direkt DARÜBER diese Zeile ein:
+    <script defer src="./city-search.js"></script>
+- Speichere index.html.
+- Behalte feeds.json, app.js, app.css und linienjagd-worker.js unverändert.
+
+2) Cloudflare-Worker aktualisieren (wichtig für fremde Städte)
+- Cloudflare Dashboard → Workers & Pages → deinen Linienjagd-Worker öffnen.
+- Edit code wählen.
+- Den gesamten Worker-Code durch die mitgelieferte cloudflare-worker.js ersetzen.
+- Deploy drücken.
+- Danach https://DEIN-WORKER.workers.dev/health öffnen. Die JSON-Antwort sollte unter routes auch "/feed/catalog/:id" nennen.
+- In Linienjagd bleibt dieselbe Worker-URL gespeichert. Sie muss nicht neu eingegeben werden.
+
+3) Benutzung
+- Website neu laden.
+- Unter „Fahrplan & Datenquelle“ eine Stadt eintippen, z. B. Winnipeg, Berlin, London oder New York.
+- Einen Treffer antippen. Der vorhandene GTFS-Importer startet den Download und liest die ZIP-Datei ein.
+
+Hinweise
+- Winnipeg und Berlin bleiben als integrierte Schnellwahl erhalten.
+- Weitere Städte stammen aus dem mitgelieferten öffentlichen feeds.json-Katalog. Ein Eintrag kann mehrere Betreiber enthalten; der Katalog garantiert weder Vollständigkeit noch Aktualität jedes einzelnen Feeds.
+- Der Proxy nimmt keine beliebigen Ziel-URLs an. Er löst nur numerische IDs aus feeds.json auf und akzeptiert dafür ausschließlich ZIP-Dateien aus dem festgelegten Google-Cloud-Storage-Pfad.
+- Für öffentliche GitHub-Pages-Nutzung muss der Cloudflare-Worker aktualisiert werden. Ohne die neue Worker-Route können fremde ZIP-Downloads an CORS oder einem 404 scheitern.

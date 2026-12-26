@@ -1,29 +1,13 @@
 /*
  * Linienjagd GTFS proxy
- * Fixed upstream allowlist. This is deliberately NOT an open URL proxy.
+ * Fixed built-in routes plus numeric IDs from the public GTFS catalogue.
+ * This is NOT an open URL proxy.
  */
+const CATALOG_URL = 'https://raw.githubusercontent.com/Sn1fferjoe/Linienjagd./main/feeds.json';
 const ROUTES = {
-  '/feed/winnipeg': {
-    url: 'https://gtfs.winnipegtransit.com/google_transit.zip',
-    contentType: 'application/zip',
-    edgeTtl: 1800,
-    browserTtl: 300,
-    name: 'Winnipeg Transit static GTFS'
-  },
-  '/feed/vbb': {
-    url: 'https://unternehmen.vbb.de/gtfs',
-    contentType: 'application/octet-stream',
-    edgeTtl: 1800,
-    browserTtl: 180,
-    name: 'VBB static GTFS'
-  },
-  '/rt/vbb': {
-    url: 'https://production.gtfsrt.vbb.de/data',
-    contentType: 'application/x-protobuf',
-    edgeTtl: 10,
-    browserTtl: 0,
-    name: 'VBB GTFS-Realtime'
-  }
+  '/feed/winnipeg': { url: 'https://gtfs.winnipegtransit.com/google_transit.zip', contentType: 'application/zip', edgeTtl: 1800, browserTtl: 300, name: 'Winnipeg Transit static GTFS' },
+  '/feed/vbb': { url: 'https://unternehmen.vbb.de/gtfs', contentType: 'application/octet-stream', edgeTtl: 1800, browserTtl: 180, name: 'VBB static GTFS' },
+  '/rt/vbb': { url: 'https://production.gtfsrt.vbb.de/data', contentType: 'application/x-protobuf', edgeTtl: 10, browserTtl: 0, name: 'VBB GTFS-Realtime' }
 };
 
 function corsHeaders() {
@@ -43,36 +27,65 @@ function json(data, status = 200, extra = {}) {
   });
 }
 
+async function catalogRoute(id) {
+  const response = await fetch(CATALOG_URL, {
+    headers: { Accept: 'application/json' },
+    cf: { cacheEverything: true, cacheTtl: 3600 }
+  });
+  if (!response.ok) throw new Error('GTFS-Katalog konnte nicht geladen werden (HTTP ' + response.status + ').');
+  const entries = await response.json();
+  const entry = Array.isArray(entries) ? entries.find(row => Array.isArray(row) && String(row[0]) === id) : null;
+  if (!entry) return null;
+
+  let source;
+  try { source = new URL(String(entry[2] || '')); } catch { return null; }
+  const allowedPath = source.pathname.startsWith('/storage/v1/b/mdb-latest/o/') && source.pathname.toLowerCase().endsWith('.zip');
+  if (source.protocol !== 'https:' || source.hostname !== 'storage.googleapis.com' || !allowedPath || source.searchParams.get('alt') !== 'media') return null;
+
+  return {
+    url: source.href,
+    contentType: 'application/zip',
+    edgeTtl: 1800,
+    browserTtl: 300,
+    name: String(entry[1] || 'GTFS catalog feed')
+  };
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders() });
     if (request.method !== 'GET' && request.method !== 'HEAD') return json({ ok: false, error: 'Method not allowed' }, 405, { Allow: 'GET, HEAD, OPTIONS' });
-    if (url.pathname === '/health') return json({ ok: true, service: 'linienjagd-feed-proxy', routes: Object.keys(ROUTES) });
+    if (url.pathname === '/health') {
+      return json({ ok: true, service: 'linienjagd-feed-proxy', routes: [...Object.keys(ROUTES), '/feed/catalog/:id'] });
+    }
 
-    const route = ROUTES[url.pathname];
-    if (!route) return json({ ok: false, error: 'Unknown endpoint. Only fixed GTFS routes are available.' }, 404);
+    let route = ROUTES[url.pathname];
+    if (!route) {
+      const match = /^\/feed\/catalog\/(\d{1,8})$/.exec(url.pathname);
+      if (!match) return json({ ok: false, error: 'Unknown endpoint. Only fixed GTFS routes and catalogue IDs are available.' }, 404);
+      try { route = await catalogRoute(match[1]); }
+      catch (error) { return json({ ok: false, error: error.message }, 502); }
+      if (!route) return json({ ok: false, error: 'No downloadable GTFS ZIP was found for this catalogue ID.' }, 404);
+    }
 
     try {
       const upstream = await fetch(route.url, {
         method: request.method,
         redirect: 'follow',
-        headers: { Accept: '*/*', 'User-Agent': 'Linienjagd-GTFS-Proxy/3.0' },
+        headers: { Accept: '*/*', 'User-Agent': 'Linienjagd-GTFS-Proxy/3.1' },
         cf: { cacheEverything: true, cacheTtl: route.edgeTtl }
       });
-      if (!upstream.ok) return json({ ok: false, error: `${route.name} returned HTTP ${upstream.status}` }, 502);
+      if (!upstream.ok) return json({ ok: false, error: route.name + ' returned HTTP ' + upstream.status }, 502);
 
       const headers = new Headers(corsHeaders());
       headers.set('Content-Type', upstream.headers.get('Content-Type') || route.contentType);
-      headers.set('Cache-Control', route.browserTtl > 0 ? `public, max-age=${route.browserTtl}` : 'no-store');
-      headers.set('X-LJ-Proxy', 'linienjagd-3.0');
-      const etag = upstream.headers.get('ETag');
-      const modified = upstream.headers.get('Last-Modified');
-      if (etag) headers.set('ETag', etag);
-      if (modified) headers.set('Last-Modified', modified);
-      const contentLength = upstream.headers.get('Content-Length');
-      if (contentLength) headers.set('Content-Length', contentLength);
-
+      headers.set('Cache-Control', route.browserTtl > 0 ? 'public, max-age=' + route.browserTtl : 'no-store');
+      headers.set('X-LJ-Proxy', 'linienjagd-3.1');
+      for (const name of ['ETag', 'Last-Modified', 'Content-Length']) {
+        const value = upstream.headers.get(name);
+        if (value) headers.set(name, value);
+      }
       return new Response(request.method === 'HEAD' ? null : upstream.body, { status: 200, headers });
     } catch (error) {
       return json({ ok: false, error: 'Upstream request failed', detail: String(error?.message || error) }, 502);
