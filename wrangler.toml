@@ -1,4 +1,9 @@
-name = "linienjagd-feed-proxy"
-main = "cloudflare-worker.js"
+name = "linienjagd-api"
+main = "worker/cloudflare-worker.js"
 compatibility_date = "2026-12-26"
 workers_dev = true
+
+[vars]
+# Set this in the Cloudflare dashboard, not in source control:
+# BACKEND_URL = "https://<your-render-service>.onrender.com"
+# ALLOWED_ORIGINS = "https://<your-github-user>.github.io"

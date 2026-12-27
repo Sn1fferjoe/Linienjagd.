@@ -1,286 +1,181 @@
-/* Linienjagd city search add-on. Load this before app.js. */
 (() => {
   'use strict';
-
   const $ = id => document.getElementById(id);
-  const BUILT_INS = [
-    { id: 'winnipeg-static', name: 'Winnipeg Transit', city: 'Winnipeg, Manitoba, CA', label: 'Winnipeg, Manitoba, CA · Winnipeg Transit', builtin: 'winnipeg' },
-    { id: 'vbb-static', name: 'Verkehrsverbund Berlin-Brandenburg (VBB)', city: 'Berlin, DE', label: 'Berlin, DE · Verkehrsverbund Berlin-Brandenburg (VBB)', builtin: 'vbb' }
-  ];
+  const STORAGE = 'lj3-selected-catalog-feed';
+  let geoAbort = null;
+  let debounce = null;
+  let requestSequence = 0;
+  let activePlace = null;
 
-  let catalog = [];
-  let catalogReady = false;
-  let searchTimer = null;
-  let selectedFeed = BUILT_INS[0];
-  const archiveIds = new Map();
-  const nativeFetch = window.fetch.bind(window);
-
-  function normalize(value) {
-    return String(value || '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('de-DE')
-      .trim();
+  function apiBase() {
+    return String(localStorage.getItem('lj3-proxy-base') || $('proxyBase')?.value || '').trim().replace(/\/+$/, '');
   }
-
-  function validArchiveUrl(raw) {
+  function apiUrl(path, query) {
+    const base = apiBase();
+    if (!base) throw new Error('Der Cloudflare-Worker ist noch nicht verbunden. Trage seine HTTPS-Adresse unten bei „Verbindung“ ein und teste sie.');
+    return base + path + (query ? '?' + new URLSearchParams(query).toString() : '');
+  }
+  function create(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  function status(message, kind = '') {
+    const el = $('citySearchStatus');
+    if (el) { el.textContent = message; el.className = 'city-search-status' + (kind ? ' ' + kind : ''); }
+  }
+  function restoreSelection() {
     try {
-      const url = new URL(raw);
-      return url.protocol === 'https:' &&
-        url.hostname === 'storage.googleapis.com' &&
-        url.pathname.startsWith('/storage/v1/b/mdb-latest/o/') &&
-        url.pathname.toLowerCase().endsWith('.zip') &&
-        url.searchParams.get('alt') === 'media';
-    } catch {
-      return false;
+      const saved = JSON.parse(localStorage.getItem(STORAGE) || 'null');
+      if (saved?.id && saved?.name) {
+        const base = apiBase();
+        window.LJ_SELECTED_FEED = { ...saved, downloadUrl: base ? base + '/api/feeds/' + encodeURIComponent(saved.id) + '/download' : '' };
+        activePlace = saved.place || null;
+      }
+    } catch { localStorage.removeItem(STORAGE); }
+  }
+  restoreSelection();
+
+  async function getJson(url, signal) {
+    const response = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store', signal });
+    const type = (response.headers.get('content-type') || '').toLowerCase();
+    if (!response.ok) {
+      let detail = 'HTTP ' + response.status;
+      if (type.includes('json')) {
+        try { const body = await response.json(); detail = body.detail || body.error || detail; } catch { /* keep status */ }
+      }
+      throw new Error(detail);
     }
+    if (!type.includes('json')) throw new Error('Der Server hat keine JSON-Antwort zurückgegeben. Prüfe Worker und Backend-URL.');
+    return response.json();
   }
 
-  function getCatalogProxyUrl(originalUrl, id) {
-    const host = location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
-      return '/api/feed/catalog/' + encodeURIComponent(id);
-    }
-    const configured = String(localStorage.getItem('lj3-proxy-base') || '').trim().replace(/\/+$/, '');
-    if (configured) return configured + '/feed/catalog/' + encodeURIComponent(id);
-    // The direct URL is retained as a fallback, but the browser may reject it via CORS.
-    return originalUrl;
-  }
-
-  // The app's existing loader still handles caching, ZIP validation and worker import.
-  // Only public catalogue URLs are rewritten to the restricted proxy route.
-  window.fetch = function(input, init) {
-    const rawUrl = typeof input === 'string' ? input : (input && typeof input.url === 'string' ? input.url : '');
-    const id = archiveIds.get(rawUrl);
-    if (id) return nativeFetch(getCatalogProxyUrl(rawUrl, id), init);
-    return nativeFetch(input, init);
-  };
-
-  function addStyles() {
-    if ($('ljCityStyles')) return;
-    const style = document.createElement('style');
-    style.id = 'ljCityStyles';
-    style.textContent = `
-      #data .feed-grid > label:first-child{display:none!important}
-      .lj-city-box{margin:0 0 16px}
-      .lj-city-label{display:block;color:#a6bfd3;font-size:11px;font-weight:700;letter-spacing:.02em}
-      .lj-city-input{display:block;width:100%;margin-top:7px;padding:12px 14px;border:1px solid rgba(152,188,220,.22);border-radius:11px;background:rgba(4,16,29,.72);color:#e7f4ff;font:500 14px 'DM Sans',sans-serif;outline:none;box-shadow:inset 0 2px 8px rgba(0,0,0,.18)}
-      .lj-city-input:focus{border-color:rgba(78,216,245,.7);box-shadow:0 0 0 3px rgba(78,216,245,.1)}
-      .lj-city-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px;max-height:280px;overflow:auto}
-      .lj-city-result{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:11px 13px;border:1px solid rgba(142,180,214,.16);border-radius:11px;background:rgba(4,16,30,.48);color:#d9eaf8;text-align:left;cursor:pointer}
-      .lj-city-result:hover,.lj-city-result[aria-selected="true"]{border-color:rgba(78,216,245,.58);background:rgba(39,153,190,.13)}
-      .lj-city-result:focus-visible{outline:2px solid #55dff3;outline-offset:2px}
-      .lj-city-result strong{font:700 12px 'Space Grotesk',sans-serif;line-height:1.35}
-      .lj-city-result small{color:#8ea9c1;font-size:10px;line-height:1.45}
-      .lj-city-note{grid-column:1/-1;margin:2px;color:#7894ad;font-size:10px;line-height:1.5}
-      .lj-city-selected{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:11px;padding:10px 12px;border:1px solid rgba(78,216,193,.17);border-radius:10px;background:rgba(40,187,165,.06);color:#9bded2;font-size:11px}
-      .lj-city-secondary{border:0;background:none;color:#88b9d7;font-size:10px;font-weight:700;cursor:pointer;padding:4px}
-      .lj-city-custom{display:none;margin-top:10px}
-      .lj-city-custom.open{display:block}
-      #data #customFeedWrap.lj-city-shown{display:block!important}
-      @media(max-width:720px){.lj-city-results{grid-template-columns:1fr;max-height:320px}.lj-city-selected{align-items:flex-start;flex-direction:column;gap:5px}}
-    `;
-    document.head.append(style);
-  }
-
-  function setStatus(message, isError = false) {
-    const status = $('feedStatus');
-    if (!status) return;
-    status.textContent = message;
-    status.className = 'status-line' + (isError ? ' error' : '');
-  }
-
-  function getCandidates(query) {
-    const all = [...BUILT_INS, ...catalog];
-    const tokens = normalize(query).split(/\s+/).filter(Boolean);
-    if (!tokens.length) return [selectedFeed, ...BUILT_INS];
-    return all
-      .map(feed => {
-        const searchable = normalize(feed.city + ' ' + feed.name + ' ' + feed.label);
-        if (tokens.some(token => !searchable.includes(token))) return null;
-        const city = normalize(feed.city);
-        const whole = normalize(query);
-        const score = city === whole ? 0 : city.startsWith(whole) ? 1 : city.includes(whole) ? 2 : 3;
-        return { feed, score };
-      })
-      .filter(Boolean)
-      .sort((a, b) => a.score - b.score || a.feed.city.localeCompare(b.feed.city, 'de') || a.feed.name.localeCompare(b.feed.name, 'de'))
-      .map(item => item.feed);
-  }
-
-  function renderResults(query) {
-    const host = $('ljCityResults');
-    if (!host) return;
-    host.replaceChildren();
-    const seen = new Set();
-    const unique = [];
-    for (const feed of getCandidates(query)) {
-      const key = normalize(feed.city + '|' + feed.name);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      unique.push(feed);
-    }
-
-    if (!normalize(query)) {
-      const note = document.createElement('p');
-      note.className = 'lj-city-note';
-      note.textContent = 'Schnellwahl: Winnipeg und Berlin. Weitere Städte aus dem öffentlichen GTFS-Katalog werden ebenfalls durchsucht.';
-      host.append(note);
-    }
-
-    if (!unique.length) {
-      const note = document.createElement('p');
-      note.className = 'lj-city-note';
-      note.textContent = catalogReady
-        ? 'Keine passende GTFS-Quelle gefunden. Suche auch nach dem Verkehrsunternehmen oder dem Land.'
-        : 'Der öffentliche Stadtkatalog wird geladen …';
-      host.append(note);
-      return;
-    }
-
-    for (const feed of unique.slice(0, 10)) {
-      const button = document.createElement('button');
+  function renderPlaces(places, target) {
+    target.replaceChildren();
+    if (!places.length) { target.append(create('p', 'city-empty', 'Keine passenden Städte gefunden. Versuche einen vollständigen Stadtnamen.')); return; }
+    places.forEach(place => {
+      const button = create('button', 'city-choice');
       button.type = 'button';
-      button.className = 'lj-city-result';
-      button.setAttribute('role', 'option');
-      button.setAttribute('aria-selected', String(feed.id === selectedFeed.id));
-      const title = document.createElement('strong');
-      title.textContent = feed.city;
-      const detail = document.createElement('small');
-      detail.textContent = feed.name + (feed.builtin ? ' · integrierte Quelle' : ' · öffentlicher GTFS-Katalog');
-      button.append(title, detail);
-      button.addEventListener('click', () => chooseFeed(feed));
-      host.append(button);
-    }
-
-    if (unique.length > 10) {
-      const note = document.createElement('p');
-      note.className = 'lj-city-note';
-      note.textContent = unique.length + ' Treffer. Verfeinere die Suche, um den gewünschten Betreiber zu finden.';
-      host.append(note);
-    }
+      button.append(create('strong', '', place.name), create('small', '', [place.state, place.country].filter(Boolean).join(' · ')));
+      button.addEventListener('click', () => selectPlace(place));
+      target.append(button);
+    });
   }
 
-  function chooseFeed(feed) {
-    selectedFeed = feed;
-    const choice = $('feedChoice');
-    const customWrap = $('customFeedWrap');
-    const customUrl = $('customFeedUrl');
-    if (!choice || !customWrap || !customUrl) return;
-
-    if (feed.builtin) {
-      choice.value = feed.builtin;
-      customWrap.classList.remove('lj-city-shown');
-      customWrap.classList.add('hidden');
-    } else {
-      choice.value = 'custom';
-      customUrl.value = feed.url;
-      customWrap.classList.remove('hidden');
-      customWrap.classList.add('lj-city-shown');
-      archiveIds.set(feed.url, String(feed.catalogId));
-    }
-
-    localStorage.setItem('lj3-city-selected', feed.id);
-    const selected = $('ljCitySelected');
-    if (selected) selected.textContent = 'Ausgewählt: ' + feed.name + ' · ' + feed.city;
-    renderResults($('ljCitySearch').value);
-
-    if (feed.builtin) {
-      setStatus('Quelle ausgewählt: ' + feed.name + '. Der vorhandene offizielle Feed wird geladen …');
-    } else {
-      const proxy = String(localStorage.getItem('lj3-proxy-base') || '').trim();
-      if (!proxy && !['localhost', '127.0.0.1'].includes(location.hostname)) {
-        setStatus('Quelle ausgewählt. Für den Download dieser Stadt muss der Cloudflare-Worker die neue Katalog-Route enthalten. Ohne Proxy kann der Browser den ZIP-Download per CORS blockieren.');
-      } else {
-        setStatus('GTFS-Quelle ausgewählt: ' + feed.name + '. Download wird gestartet …');
-      }
-    }
-
-    // Trigger the app's original loader; it still validates the ZIP and imports it in its worker.
-    const fetchButton = $('fetchFeed');
-    if (fetchButton) fetchButton.click();
-  }
-
-  async function loadCatalog() {
+  async function searchCities(query) {
+    if (geoAbort) geoAbort.abort();
+    geoAbort = new AbortController();
+    const sequence = ++requestSequence;
+    const results = $('citySearchResults');
+    results.replaceChildren();
+    status('Stadt wird gesucht …');
     try {
-      const response = await nativeFetch('./feeds.json', { cache: 'no-cache', signal: AbortSignal.timeout(25000) });
-      if (!response.ok) throw new Error('HTTP ' + response.status);
-      const rows = await response.json();
-      if (!Array.isArray(rows)) throw new Error('Ungültiges Katalogformat');
-      catalog = rows.filter(row => Array.isArray(row) && row.length >= 3 && /^\d+$/.test(String(row[0])) && validArchiveUrl(String(row[2])))
-        .map(row => {
-          const label = String(row[1] || '').trim();
-          const pieces = label.split('·').map(part => part.trim());
-          const feed = {
-            id: 'catalog-' + String(row[0]),
-            catalogId: String(row[0]),
-            city: pieces[0] || 'Unbekannter Ort',
-            name: pieces.slice(1).join(' · ') || label,
-            label,
-            url: String(row[2]),
-            sourceUrl: String(row[3] || '')
-          };
-          archiveIds.set(feed.url, feed.catalogId);
-          return feed;
-        });
-      catalogReady = true;
-      renderResults($('ljCitySearch').value);
-
-      const savedId = localStorage.getItem('lj3-city-selected');
-      if (savedId) {
-        const saved = catalog.find(feed => feed.id === savedId);
-        if (saved && $('feedChoice').value === 'custom') {
-          selectedFeed = saved;
-          $('customFeedUrl').value = saved.url;
-          $('customFeedWrap').classList.add('hidden', 'lj-city-shown');
-          const selected = $('ljCitySelected');
-          if (selected) selected.textContent = 'Ausgewählt: ' + saved.name + ' · ' + saved.city;
-        }
-      }
+      const data = await getJson(apiUrl('/api/cities/search', { q: query, limit: '8' }), geoAbort.signal);
+      if (sequence !== requestSequence) return;
+      renderPlaces(data.places || [], results);
+      status((data.places || []).length ? 'Wähle den passenden Ort aus.' : 'Keine Stadt gefunden.');
     } catch (error) {
-      catalogReady = true;
-      const note = document.createElement('p');
-      note.className = 'lj-city-note';
-      note.textContent = 'Der GTFS-Stadtkatalog konnte nicht geladen werden: ' + error.message;
-      $('ljCityResults')?.replaceChildren(note);
+      if (error.name === 'AbortError') return;
+      status(error.message, 'error');
     }
   }
 
-  function init() {
-    const dataPanel = $('data');
-    const grid = dataPanel?.querySelector('.feed-grid');
-    if (!grid || $('ljCityBox')) return;
-    addStyles();
-
-    const box = document.createElement('section');
-    box.id = 'ljCityBox';
-    box.className = 'lj-city-box';
-    box.innerHTML = `
-      <label class="lj-city-label" for="ljCitySearch">Stadt oder Verkehrsnetz eingeben</label>
-      <input id="ljCitySearch" class="lj-city-input" type="search" autocomplete="off" spellcheck="false" placeholder="z. B. Winnipeg, Berlin, London oder New York">
-      <div id="ljCityResults" class="lj-city-results" role="listbox" aria-label="Gefundene GTFS-Verkehrsnetze"></div>
-      <div class="lj-city-selected"><span id="ljCitySelected">Ausgewählt: Winnipeg Transit · Winnipeg, Manitoba, CA</span><button type="button" id="ljCustomToggle" class="lj-city-secondary">Eigene GTFS-URL verwenden</button></div>
-    `;
-    grid.parentNode.insertBefore(box, grid);
-
-    $('ljCitySearch').addEventListener('input', () => {
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => renderResults($('ljCitySearch').value), 160);
-    });
-    $('ljCustomToggle').addEventListener('click', () => {
-      const wrap = $('customFeedWrap');
-      if (!wrap) return;
-      const opening = wrap.classList.contains('hidden');
-      wrap.classList.toggle('hidden', !opening);
-      wrap.classList.toggle('lj-city-shown', opening);
-      $('feedChoice').value = opening ? 'custom' : (selectedFeed.builtin || 'custom');
-      if (opening) $('ljCitySelected').textContent = 'Eigene GTFS-Quelle';
-      else $('ljCitySelected').textContent = 'Ausgewählt: ' + selectedFeed.name + ' · ' + selectedFeed.city;
-    });
-    renderResults('');
-    loadCatalog();
+  async function selectPlace(place) {
+    activePlace = place;
+    const selectedCity = $('selectedCity');
+    if (selectedCity) selectedCity.textContent = place.label;
+    $('citySearchResults').replaceChildren();
+    $('feedChoices').replaceChildren();
+    status('Verkehrsunternehmen und öffentliche GTFS-Fahrpläne werden gesucht …');
+    try {
+      const data = await getJson(apiUrl('/api/feeds/search', {
+        city: place.name, lat: String(place.lat), lon: String(place.lon), state: place.state || '', country_code: place.countryCode || ''
+      }));
+      const feeds = data.feeds || [];
+      if (!feeds.length) {
+        $('feedChoices').append(create('p', 'city-empty', 'Im Mobility-Database-Katalog wurde kein passender, öffentlich herunterladbarer Fahrplan gefunden. ' + (data.transitlandKeyConfigured ? '' : 'Transitland-Fallback ist optional und benötigt einen serverseitigen API-Schlüssel.')));
+        status('Keine passende Datenquelle für ' + place.label + ' gefunden.', 'error');
+        return;
+      }
+      status(feeds.length + ' mögliche Fahrplandatenquellen gefunden. Wähle den Betreiber, der zu deinem Zielgebiet passt.');
+      feeds.forEach(feed => {
+        const card = create('button', 'feed-choice');
+        card.type = 'button';
+        const line = create('span', 'feed-choice-top');
+        line.append(create('strong', '', feed.name));
+        line.append(create('small', '', feed.source || 'GTFS'));
+        const details = create('span', 'feed-choice-detail', [feed.provider, feed.municipality, feed.subdivision, feed.official ? 'Offizielle Quelle' : '', feed.status].filter(Boolean).join(' · '));
+        card.append(line, details);
+        if (!feed.downloadable) {
+          card.disabled = true;
+          card.title = 'Diese Quelle erfordert eine Anmeldung oder ist nicht direkt verfügbar.';
+          card.append(create('small', 'feed-disabled-note', 'Download nicht öffentlich verfügbar'));
+        } else {
+          card.addEventListener('click', () => chooseFeed(feed, place));
+        }
+        $('feedChoices').append(card);
+      });
+    } catch (error) {
+      status('Feed-Suche fehlgeschlagen: ' + error.message, 'error');
+    }
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
-  else init();
+  function chooseFeed(feed, place) {
+    const base = apiBase();
+    if (!base) { status('Cloudflare-Worker fehlt. Erst die Worker-Adresse speichern und testen.', 'error'); return; }
+    const saved = { id: feed.id, name: feed.name, source: feed.source, provider: feed.provider, place, selectedAt: new Date().toISOString() };
+    localStorage.setItem(STORAGE, JSON.stringify(saved));
+    window.LJ_SELECTED_FEED = { ...saved, downloadUrl: base + '/api/feeds/' + encodeURIComponent(feed.id) + '/download' };
+    $('feedChoice').value = 'custom';
+    $('customFeedUrl').value = window.LJ_SELECTED_FEED.downloadUrl;
+    $('customFeedWrap').classList.add('hidden');
+    $('feedChoices').querySelectorAll('button').forEach(button => { button.disabled = true; });
+    status('Ausgewählt: ' + feed.name + '. GTFS wird heruntergeladen, geprüft und importiert …');
+    $('fetchFeed').disabled = false;
+    $('fetchFeed').click();
+  }
+
+  function build() {
+    const mount = $('citySearchMount');
+    if (!mount || $('citySearchInput')) return;
+    mount.append(create('label', 'city-search-label', 'Deine Stadt'));
+    const inputWrap = create('div', 'city-input-wrap');
+    const input = create('input');
+    input.id = 'citySearchInput'; input.type = 'search'; input.placeholder = 'z. B. Winnipeg, Berlin, Toronto oder London';
+    input.autocomplete = 'off'; input.enterKeyHint = 'search'; input.setAttribute('aria-label', 'Stadt suchen');
+    inputWrap.append(input);
+    const statusEl = create('p', 'city-search-status', 'Stadtnamen eingeben. Keine GTFS-URL und kein ZIP-Upload nötig.'); statusEl.id = 'citySearchStatus';
+    const placeResults = create('div'); placeResults.id = 'citySearchResults'; placeResults.className = 'city-results';
+    const selected = create('div', 'selected-city'); selected.append(create('span', 'eyebrow', 'AUSGEWÄHLTER ORT'), create('strong', '', 'Noch keine Stadt ausgewählt')); selected.querySelector('strong').id = 'selectedCity';
+    const feeds = create('div'); feeds.id = 'feedChoices'; feeds.className = 'feed-choices';
+    mount.append(inputWrap, statusEl, placeResults, selected, feeds);
+    input.addEventListener('input', () => {
+      const query = input.value.trim();
+      clearTimeout(debounce);
+      if (query.length < 2) { placeResults.replaceChildren(); status('Mindestens zwei Buchstaben eingeben.'); return; }
+      debounce = setTimeout(() => searchCities(query), 350);
+    });
+    input.addEventListener('keydown', event => {
+      if (event.key === 'Enter') {
+        const first = placeResults.querySelector('button');
+        if (first) { event.preventDefault(); first.click(); }
+      }
+      if (event.key === 'Escape') placeResults.replaceChildren();
+    });
+    if (window.LJ_SELECTED_FEED) {
+      selected.querySelector('strong').textContent = window.LJ_SELECTED_FEED.place?.label || 'Zuletzt ausgewählter Ort';
+      input.value = window.LJ_SELECTED_FEED.place?.label || '';
+      status('Zuletzt gewählte Datenquelle: ' + window.LJ_SELECTED_FEED.name + '.');
+    }
+  }
+
+  function addSetupInfo() {
+    const input = $('proxyBase');
+    if (!input) return;
+    input.placeholder = 'https://linienjagd-api.<account>.workers.dev';
+    input.autocapitalize = 'off'; input.spellcheck = false;
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => { build(); addSetupInfo(); }, { once: true });
+  else { build(); addSetupInfo(); }
 })();

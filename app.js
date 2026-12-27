@@ -149,10 +149,17 @@
     const choice = $('feedChoice').value;
     let url, id, name, originalUrl;
     if (choice === 'custom') {
+      const catalogFeed = window.LJ_SELECTED_FEED;
       originalUrl = $('customFeedUrl').value.trim();
-      if (!originalUrl) throw new Error('Bitte eine direkte GTFS-ZIP-URL eingeben oder eine ZIP-Datei hochladen.');
-      url = originalUrl; id = 'custom-' + originalUrl; name = 'Eigene Quelle';
-      localStorage.setItem('lj3-custom-url', originalUrl);
+      if (catalogFeed?.downloadUrl) {
+        url = catalogFeed.downloadUrl;
+        id = 'catalog-' + catalogFeed.id;
+        name = catalogFeed.name || 'Öffentlicher GTFS-Feed';
+      } else {
+        if (!originalUrl) throw new Error('Wähle zuerst eine Stadt und einen öffentlichen Fahrplan aus.');
+        url = originalUrl; id = 'custom-' + originalUrl; name = 'Eigene Quelle';
+        localStorage.setItem('lj3-custom-url', originalUrl);
+      }
     } else {
       const feed = FEEDS[choice]; originalUrl = feed.url; id = feed.id; name = feed.name;
       url = endpoint('feed/' + choice, originalUrl);
@@ -160,22 +167,42 @@
     const old = await dbGet(id); setStatus('feedStatus', name + ': Datenquelle wird abgerufen …');
     let blob, fetchedAt = Date.now(), source = 'Netzwerk', refreshError = '';
     try {
-      const response = await fetch(url, { cache: 'no-cache', redirect: 'follow', signal: AbortSignal.timeout(90000) });
-      if (!response.ok) throw new Error('HTTP ' + response.status + ' ' + response.statusText);
+      setStatus('feedStatus', name + ': Download läuft …');
+      const timeout = typeof AbortSignal.timeout === 'function' ? AbortSignal.timeout(90000) : undefined;
+      const response = await fetch(url, { cache: 'no-cache', redirect: 'follow', signal: timeout });
+      if (!response.ok) {
+        const type = (response.headers.get('content-type') || '').toLowerCase();
+        let detail = 'HTTP ' + response.status + ' ' + response.statusText;
+        if (type.includes('json')) { try { const body = await response.json(); detail = body.detail || body.error || detail; } catch {} }
+        throw new Error(detail);
+      }
       const contentType = (response.headers.get('content-type') || '').toLowerCase();
-      blob = await response.blob();
-      if (contentType.includes('text/html')) throw new Error('Der Server hat HTML statt einer ZIP-Datei geliefert.');
+      if (contentType.includes('text/html') || contentType.includes('application/json')) throw new Error('Der Server hat eine Fehlermeldung statt einer ZIP-Datei geliefert.');
+      const total = Number(response.headers.get('content-length') || 0);
+      const chunks = []; let received = 0;
+      if (response.body?.getReader) {
+        const reader = response.body.getReader();
+        for (;;) {
+          const part = await reader.read();
+          if (part.done) break;
+          chunks.push(part.value); received += part.value.byteLength;
+          const mb = (received / 1048576).toFixed(1);
+          if (total > 0) setProgress('load', 100 * received / total, `GTFS-Download: ${mb} / ${(total / 1048576).toFixed(1)} MB`);
+          else setStatus('feedStatus', `GTFS-Download läuft: ${mb} MB empfangen …`);
+        }
+        blob = new Blob(chunks, { type: 'application/zip' });
+      } else blob = await response.blob();
       const signature = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
       if (signature[0] !== 0x50 || signature[1] !== 0x4b) throw new Error('Die Antwort ist keine gültige ZIP-Datei.');
       await dbPut({ id, blob, savedAt: fetchedAt, url: originalUrl, name, etag: response.headers.get('etag') || '' });
     } catch (error) {
       if (old?.blob) { blob = old.blob; fetchedAt = old.savedAt; source = 'lokaler Cache'; refreshError = error.message; }
-      else if (!LOCAL_PROXY && !getProxyBase() && choice !== 'custom') {
-        throw new Error('Der Browser blockiert den direkten Download (CORS). Trage oben die URL deines Cloudflare-Workers ein und teste den Proxy. Alternativ kannst du die GTFS-ZIP-Datei manuell hochladen.');
-      } else throw new Error('GTFS-Download fehlgeschlagen: ' + error.message + '. Prüfe Proxy/Internet oder lade die ZIP manuell hoch.');
+      else if (!getProxyBase() && choice !== 'custom') {
+        throw new Error('Der Cloudflare-Worker ist noch nicht konfiguriert. Trage seine HTTPS-Adresse im Bereich „Verbindung“ ein und teste den Proxy.');
+      } else throw new Error('GTFS-Download fehlgeschlagen: ' + error.message + '. Prüfe Worker/Backend oder wähle einen anderen Betreiber.');
     }
     lastAutoRefresh = source === 'Netzwerk' ? Date.now() : fetchedAt;
-    await loadBlob(blob, id, { name, url: originalUrl, fetchedAt, source, refreshError });
+    await loadBlob(blob, id, { name, url: originalUrl, fetchedAt, source, refreshError, catalogFeedId: window.LJ_SELECTED_FEED?.id || null, operator: window.LJ_SELECTED_FEED?.provider || '' });
   }
   function updateMetrics(meta) {
     $('metricLines').textContent = Number(meta.lineCount).toLocaleString('de-DE');
@@ -218,9 +245,13 @@
       beamWidth: Number($('beam').value || 6), modes: getModes(), excluded: [...excluded], realtime: rt || null
     };
   }
+  function isVbbFeed() {
+    if ($('feedChoice').value === 'vbb') return true;
+    const identity = [sourceInfo?.name, sourceInfo?.operator, window.LJ_SELECTED_FEED?.name, window.LJ_SELECTED_FEED?.provider].filter(Boolean).join(' ').toLocaleLowerCase();
+    return /\bvbb\b|verkehrsverbund berlin|berlin-brandenburg/.test(identity);
+  }
   async function loadRealtime() {
-    const feed = $('feedChoice').value;
-    const url = feed === 'vbb' ? endpoint('rt/vbb', FEEDS.vbb.rt) : '';
+    const url = isVbbFeed() ? endpoint('rt/vbb', FEEDS.vbb.rt) : '';
     if (!url) return null;
     if (realtimeData && Date.now() - realtimeFetchedAt < 60000) return realtimeData;
     try {
@@ -296,16 +327,35 @@
     result.rides.forEach((ride, index) => {
       const from = stops[ride.fromStop], to = stops[ride.toStop];
       if (!from || !to || !Number.isFinite(from.lat) || !Number.isFinite(from.lon) || !Number.isFinite(to.lat) || !Number.isFinite(to.lon)) return;
-      const points = [[from.lat, from.lon], [to.lat, to.lon]]; allCoords.push(...points);
+      let points = Array.isArray(ride.shapePoints) && ride.shapePoints.length > 1 ? ride.shapePoints : [[from.lat, from.lon], [to.lat, to.lon]];
+      if (points.length < 2) points = [[from.lat, from.lon], [to.lat, to.lon]];
+      allCoords.push(...points);
       const color = COLORS[index % COLORS.length];
-      L.polyline(points, { color, weight: 6, opacity: .88, lineCap: 'round', lineJoin: 'round' }).addTo(mapLayers);
-      L.circleMarker(points[0], { radius: 5, color: '#061421', weight: 2, fillColor: color, fillOpacity: 1 }).bindPopup(`<b>${escapeHtml(ride.line)}</b><br>${escapeHtml(from.name)}<br>${fmtTime(ride.departure)}`).addTo(mapLayers);
-      L.circleMarker(points[1], { radius: 5, color: '#061421', weight: 2, fillColor: color, fillOpacity: 1 }).bindPopup(`<b>${escapeHtml(ride.line)}</b><br>${escapeHtml(to.name)}<br>${fmtTime(ride.arrival)}`).addTo(mapLayers);
+      L.polyline(points, { color, weight: 5, opacity: .9, lineCap: 'round', lineJoin: 'round' }).addTo(mapLayers);
+      L.circleMarker([from.lat, from.lon], { radius: 4, color: '#061421', weight: 2, fillColor: color, fillOpacity: 1 }).bindPopup(`<b>${escapeHtml(ride.line)}</b><br>${escapeHtml(from.name)}<br>${fmtTime(ride.departure)}`).addTo(mapLayers);
+      L.circleMarker([to.lat, to.lon], { radius: 4, color: '#061421', weight: 2, fillColor: color, fillOpacity: 1 }).bindPopup(`<b>${escapeHtml(ride.line)}</b><br>${escapeHtml(to.name)}<br>${fmtTime(ride.arrival)}`).addTo(mapLayers);
+      if (ride.walkBefore) {
+        const a = stops[ride.walkBefore.from], b = stops[ride.walkBefore.to];
+        if (a && b && Number.isFinite(a.lat) && Number.isFinite(a.lon) && Number.isFinite(b.lat) && Number.isFinite(b.lon)) {
+          const walkPoints = [[a.lat, a.lon], [b.lat, b.lon]];
+          allCoords.push(...walkPoints);
+          L.polyline(walkPoints, { color: '#f5c778', weight: 3, opacity: .95, dashArray: '5 7' }).bindPopup(`Fußweg · ${Math.round(ride.walkBefore.meters)} m`).addTo(mapLayers);
+        }
+      }
     });
+    const firstRide = result.rides[0], lastRide = result.rides[result.rides.length - 1];
+    const firstStop = firstRide ? stops[firstRide.fromStop] : null, lastStop = lastRide ? stops[lastRide.toStop] : null;
+    if (firstStop && Number.isFinite(firstStop.lat) && Number.isFinite(firstStop.lon)) {
+      L.circleMarker([firstStop.lat, firstStop.lon], { radius: 8, color: '#061421', weight: 2, fillColor: '#43d5ad', fillOpacity: 1 }).bindPopup('Startpunkt').addTo(mapLayers);
+    }
+    if (lastStop && Number.isFinite(lastStop.lat) && Number.isFinite(lastStop.lon)) {
+      L.circleMarker([lastStop.lat, lastStop.lon], { radius: 8, color: '#061421', weight: 2, fillColor: '#ffb86b', fillOpacity: 1 }).bindPopup('Tourende').addTo(mapLayers);
+    }
     if (allCoords.length) map.fitBounds(L.latLngBounds(allCoords).pad(.16), { maxZoom: 14 });
     else $('mapCaption').textContent = 'Für diese Route enthält der GTFS-Datensatz keine verwendbaren Haltestellenkoordinaten.';
     setTimeout(() => map?.invalidateSize(), 100);
-    $('mapCaption').textContent = 'Schematische Verbindung zwischen Ein- und Ausstiegshaltestellen aus GTFS-Koordinaten. Ohne shapes.txt ist dies keine straßengenaue Buslinien-Geometrie. Farben trennen die einzelnen Fahrten.';
+    const hasShapes = result.rides.some(ride => ride.shapePoints?.length > 1);
+    $('mapCaption').textContent = (hasShapes ? 'Liniengeometrie aus GTFS-shapes.txt; ' : 'Schematische Verbindung zwischen GTFS-Haltestellen; ') + 'gestrichelt = Fußweg. Straßengenaue Fußnavigation ist nicht Bestandteil der Routenoptimierung.';
   }
   function drawTimeline(result) {
     const target = $('timeline'); target.replaceChildren();
@@ -355,10 +405,11 @@
     let parsed; try { parsed = new URL(raw); } catch { setStatus('feedStatus', 'Bitte eine gültige HTTPS-Worker-URL eintragen.', 'error'); return; }
     if (parsed.protocol !== 'https:') { setStatus('feedStatus', 'Der Cloudflare-Worker muss über HTTPS erreichbar sein.', 'error'); return; }
     localStorage.setItem('lj3-proxy-base', raw);
+    if (window.LJ_SELECTED_FEED?.id) window.LJ_SELECTED_FEED.downloadUrl = raw + '/api/feeds/' + encodeURIComponent(window.LJ_SELECTED_FEED.id) + '/download';
     try {
       const response = await fetch(raw + '/health', { cache: 'no-store', signal: AbortSignal.timeout(10000) });
       if (!response.ok) throw new Error('HTTP ' + response.status);
-      const data = await response.json(); if (!data.ok || data.service !== 'linienjagd-feed-proxy') throw new Error('Unerwartete Antwort vom Worker.');
+      const data = await response.json(); if (!data.ok || data.service !== 'linienjagd-feed-proxy' || data.backendReachable !== true) throw new Error(data.error || 'Worker oder Python-Backend ist nicht vollständig erreichbar.');
       setStatus('feedStatus', 'Cloudflare-Worker erreichbar. GTFS-Downloads können jetzt über den Proxy laufen.', 'success');
       $('connectionLabel').textContent = 'Proxy verbunden';
     } catch (error) { setStatus('feedStatus', 'Worker-URL gespeichert, aber der Verbindungstest ist fehlgeschlagen: ' + error.message + '. Prüfe Deployment und URL.', 'error'); }
@@ -372,12 +423,12 @@
       if (cached?.blob) {
         if (activeId === 'winnipeg-static') $('feedChoice').value = 'winnipeg';
         else if (activeId === 'vbb-static') $('feedChoice').value = 'vbb';
-        else if (activeId.startsWith('custom-')) $('feedChoice').value = 'custom';
+        else if (activeId.startsWith('custom-') || activeId.startsWith('catalog-')) $('feedChoice').value = 'custom';
         $('customFeedWrap').classList.toggle('hidden', $('feedChoice').value !== 'custom');
         await loadBlob(cached.blob, activeId, { name: cached.name || activeId, url: cached.url, fetchedAt: cached.savedAt, source: 'lokaler Cache' });
       }
       const stale = !cached || Date.now() - (cached.savedAt || 0) > 12 * 60 * 60 * 1000;
-      if ($('autoUpdate').checked && stale && $('feedChoice').value !== 'custom' && activeId !== 'manual-last') await fetchFeed();
+      if ($('autoUpdate').checked && stale && ($('feedChoice').value !== 'custom' || activeId.startsWith('catalog-')) && activeId !== 'manual-last' && (!activeId.startsWith('catalog-') || window.LJ_SELECTED_FEED?.downloadUrl)) await fetchFeed();
     } catch (error) { setStatus('feedStatus', 'Automatischer Start fehlgeschlagen: ' + error.message, 'error'); }
   }
   async function maybeRefresh() {
@@ -419,7 +470,7 @@
       const base = searchOptions(null); if (!base.startName) throw new Error('Bitte eine Starthaltestelle eintragen und einen Vorschlag auswählen.');
       if (base.endSeconds <= base.startSeconds) throw new Error('Die Endzeit muss nach der Startzeit liegen.');
       let rt = null;
-      if ($('feedChoice').value === 'vbb' && $('date').value === localDateAtZone(networkData.meta.timezone)) rt = await loadRealtime();
+      if (isVbbFeed() && $('date').value === localDateAtZone(networkData.meta.timezone)) rt = await loadRealtime();
       searchActive = true; currentResult = null; $('route').replaceChildren(); $('resultPanel').classList.add('hidden'); $('visuals').classList.add('hidden');
       $('go').disabled = true; $('stop').disabled = false; setProgress('search', 0, 'Suche wird gestartet …'); setStatus('searchStatus', 'Connection Scan läuft …');
       workerReady().postMessage({ type: 'search', options: searchOptions(rt) });

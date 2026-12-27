@@ -1,0 +1,11 @@
+{
+  "name": "linienjagd-2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "City-first GTFS discovery and transit line-coverage route planner",
+  "scripts": {
+    "check:js": "node --check app.js && node --check city-search.js && node --check linienjagd-worker.js && node --check linienjagd-realtime.js && node --check worker/cloudflare-worker.js && node --check jszip.min.js",
+    "test:backend": "python -m pytest backend/tests -q",
+    "test": "npm run check:js && npm run test:backend"
+  }
+}

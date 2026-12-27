@@ -1,93 +1,167 @@
-# Linienjagd 2.0
+# Linienjagd 2.0 – City-first GTFS discovery & route optimizer
 
-Linienjagd ist eine lokale Webanwendung zur heuristischen Planung einer Tagestour, die möglichst viele unterschiedliche Linien eines GTFS-Verkehrsnetzes abdeckt.
+This package upgrades the existing Linienjagd browser application rather than replacing its routing engine. The frontend remains static-hosting friendly (GitHub Pages), while city discovery and safe GTFS downloads are handled by a small Python API behind a narrow Cloudflare Worker gateway.
 
-## Dateien
+## What is included
 
-- `linienjagd.html` – responsive Benutzeroberfläche.
-- `linienjagd-worker.js` – GTFS-Import, Verbindungsscan, Suchzustände und Ergebnisvalidierung im Web Worker.
-- `linienjagd-realtime.js` – schlanker GTFS-Realtime-Protobuf-Decoder.
-- `linienjagd-vendor/jszip.min.js` – lokal eingebundene JSZip-Abhängigkeit für das Entpacken von GTFS-ZIP-Dateien.
-- `linienjagd-vendor/JSZIP-LICENSE.markdown` – Lizenzhinweis zur JSZip-Abhängigkeit.
-- `server.mjs` – optionaler lokaler Webserver mit eng begrenztem Proxy für die eingebauten Feeds.
-- `linienjagd-tests/mini-transit-fixture.zip` – künstlicher Testfahrplan; ausdrücklich kein echter Verkehrsdatensatz.
-- `linienjagd-tests/generate_fixture.py` – erzeugt den Testfahrplan reproduzierbar.
-- `linienjagd-tests/smoke-test.mjs` und `realtime-test.mjs` – reproduzierbare Worker- und GTFS-RT-Decoder-Tests.
+- Existing GTFS/Web Worker route engine, local IndexedDB ZIP cache, route validation, line selection, Leaflet map, timeline, copy/export, and preserved fixed Winnipeg/VBB feed plus VBB realtime endpoints.
+- New city search through Photon / OpenStreetMap.
+- Primary feed discovery through the public Mobility Database v2 CSV catalog (`feeds_v2.csv`). Feed metadata is refreshed server-side; current download URLs are looked up at request time.
+- Optional Transitland v2 fallback. This is disabled unless `TRANSITLAND_API_KEY` is supplied server-side.
+- Server-side download size limits, HTTPS-only public host validation, redirect validation, ZIP path checks, compression-ratio limits, ZIP structure validation, and GTFS core-file checks.
+- Cloudflare Worker with a fixed endpoint allowlist. It does not accept arbitrary target URLs and is not an open CORS proxy.
+- Optional Cloudflare D1 metadata-response cache; no database is required for the basic deployment.
+- Python unit tests and JavaScript syntax checks.
 
-## Start
+## Architecture
 
-Voraussetzung: Node.js 20 oder neuer.
-
-1. Alle Dateien und den Ordner `linienjagd-vendor` im selben Verzeichnis belassen.
-2. In diesem Verzeichnis `node server.mjs` ausführen.
-3. Im Browser `http://127.0.0.1:8787` öffnen.
-4. Winnipeg Transit oder VBB auswählen. Die App prüft beim ersten Start automatisch die gewählte Standardquelle und lädt bei einem gespeicherten Datensatz spätestens nach 12 Stunden erneut. Die automatische Aktualisierung lässt sich in der Oberfläche abschalten. **Aktuelle Daten laden** erzwingt einen Download. Alternativ eine GTFS-ZIP-Datei manuell hochladen; der manuelle Datensatz wird lokal wiederhergestellt und nicht automatisch durch eine andere Quelle ersetzt.
-
-Die Worker-Datei wird relativ zur HTML-Datei geladen. Deshalb die Anwendung nicht direkt über `file://` öffnen. Der lokale Server speichert Fahrpläne in IndexedDB des Browsers; der Fahrplan bleibt auf dem Gerät.
-
-Zum Beenden des Servers `Ctrl+C` drücken. Der Server bindet nur an `127.0.0.1` und stellt keinen frei verwendbaren URL-Proxy bereit. Er kennt nur die fest eingetragenen Feed-Endpunkte.
-
-## Datenquellen
-
-### Winnipeg Transit
-
-- Statischer GTFS-Feed: `https://gtfs.winnipegtransit.com/google_transit.zip`
-- Offizielle API-Dokumentation: `https://api.winnipegtransit.com/home/api/v4`
-- Winnipeg stellt Echtzeitinformationen über eine eigene API bereit. Das ist nicht derselbe standardisierte GTFS-Realtime-Protobuf-Feed, den diese Version direkt verarbeitet. Die App behauptet deshalb nicht, Winnipeg-Liveinformationen automatisch einzulesen.
-
-### VBB Berlin-Brandenburg
-
-- Offizielle Datensatzseite: `https://unternehmen.vbb.de/digitale-services/datensaetze`
-- Offizieller GTFS-Download-Link auf der Datensatzseite: `https://unternehmen.vbb.de/gtfs`
-- GTFS-Realtime: `https://production.gtfsrt.vbb.de/data`
-- Der VBB aktualisiert den statischen GTFS-Datensatz laut Datensatzseite zweimal wöchentlich. Der Betreiber meldet eine eingeschränkte RT-Datenabdeckung seit 04.06.2026. Laut Feed-Statusseite gilt ein Limit von 7 Anfragen pro Minute, bei unkomprimierten Abfragen 2 pro Minute; Linienjagd fragt maximal einmal pro Minute ab und zeigt den Abdeckungs-Hinweis an. Der Feed kann technisch erreichbar sein, ohne alle Fahrten oder Störungen abzudecken.
-
-Die eingebauten Downloads verwenden die offiziellen Quellen. Liefert eine URL HTML statt einer ZIP-Datei, wird die Antwort verworfen; anschließend kann der ZIP-Download der Verkehrsquelle manuell hochgeladen werden. Beim direkten Öffnen der HTML-Datei von einem anderen Webhost können CORS-Regeln den Download verhindern. Der Node-Server proxy't ausschließlich die drei oben festgelegten URLs.
-
-Für andere Verkehrsunternehmen kann eine direkte GTFS-ZIP-URL eingetragen werden. Eine automatische globale Suche im Internet nach beliebigen Verkehrsunternehmen ist bewusst nicht implementiert: Dafür gibt es keinen einheitlichen, zuverlässigen und frei abfragbaren Verzeichnisdienst.
-
-## Funktionsumfang und GTFS-Behandlung
-
-- `agency.txt`, `stops.txt`, `routes.txt`, `trips.txt`, `stop_times.txt`, `calendar.txt`, `calendar_dates.txt`, `frequencies.txt`, `transfers.txt`, `pathways.txt`, `shapes.txt` und `feed_info.txt` werden eingelesen, soweit sie vorhanden bzw. für den gewählten Betriebstag erforderlich sind.
-- CSV wird im Worker inkrementell geparst; Anführungszeichen, Kommas und mehrzeilige Felder werden berücksichtigt.
-- Servicekalender und Ausnahmetage bestimmen den Betriebstag. GTFS-Zeiten über Mitternacht (z. B. `25:10:00`) bleiben erhalten.
-- Linienidentität verwendet Betreiber-ID plus `route_id`, nicht nur den sichtbaren Liniennamen.
-- Frequenzfahrten mit `exact_times=1` werden als exakte Abfahrten expandiert. Bei `exact_times=0` werden Headway-basierte Abfahrten als Näherungen erzeugt und in der Route gekennzeichnet.
-- `pickup_type` und `drop_off_type` ungleich 0 werden nicht als regulär nutzbare Einstiegs-/Ausstiegsstelle behandelt. Telefon- bzw. fahrerabhängige Buchungsfälle werden daher nicht als frei benutzbare Linienfahrt angenommen. Standard- und erweiterte `route_type`-Codes werden getrennt klassifiziert; Busfilter schließen auch Oberleitungsbusse ein, aber nicht automatisch Bedarfsbusse/Fernbusse.
-- `transfers.txt`-Sperren und Mindestumsteigezeiten sowie Gehwege aus `pathways.txt` werden berücksichtigt. Fahrt-/linienbezogene Transferregeln werden selektiv auf passende Verbindungen angewandt, nicht pauschal auf alle Linien an den betreffenden Haltestellen. Räumlich nahe Haltestellen werden per Koordinatenraster gesucht, nicht durch einen vollständigen Haltestellen-gegen-Haltestellen-Vergleich.
-
-## Suchverfahren
-
-Die Suche verwendet eine zeitabhängige Connection-Scan-Verarbeitung. Für jede Verbindung werden erreichbare Zustände an der Einstiegshaltestelle geprüft. Zustände tragen eine Bitmaske der bereits abgedeckten Linien, Ankunftszeit, Umstiege, Wartezeit und Fußweg. Dominierte Zustände werden entfernt; pro Haltestelle und Fahrt bleibt eine begrenzte Zahl aussichtsreicher Zustände erhalten.
-
-Das ist eine heuristische Mehrzielsuche mit begrenzter Zustandsbreite und wechselnden kleinen Gewichtungen zur Tie-Break-Variation. Sie versucht zuerst die Zahl unterschiedlicher Linien zu maximieren und danach Umstiege, Wartezeit, Fußwege und Endzeit zu reduzieren. **Sie ist kein exakter Optimierer und liefert keinen Optimalitätsbeweis.** Ein nicht vollständiges Ergebnis beweist nicht, dass keine vollständige Route existiert.
-
-Die Suche unterstützt einen optionalen Zielhalt und läuft gemeinsam mit dem Import in einem Web Worker; der Abbruch wird an den Worker gesendet. IndexedDB speichert die heruntergeladenen ZIP-Dateien lokal. Der Worker liest den gespeicherten ZIP-Container neu ein, wenn das Datum geändert wird. Solange kein Datum manuell festgelegt wurde, übernimmt die Oberfläche die Zeitzone des importierten Feeds für die heutige Datumswahl.
-
-## Echtzeit
-
-Der GTFS-Realtime-Protobuf-Decoder verarbeitet Trip Updates, Stornierungen, Stop-Time-Updates, Vehicle Positions einschließlich Position/Koordinaten und Service Alerts einschließlich Text und betroffener Linien-/Haltestellen-Selektoren. Trip Updates verschieben planmäßige Abfahrts- und Ankunftszeiten und können Fahrten stornieren. Aktive Service Alerts vom Typ `NO_SERVICE` sperren passende Linien bzw. Einstiegs-/Ausstiegshalte; andere Alert-Effekte werden angezeigt, aber nicht als Fahrplanänderung modelliert. Fahrzeugpositionen und Hinweise werden angezeigt, aber nicht als zusätzliche Fahrtverbindungen in die Suche umgewandelt. Der Feed wird nur für den aktuellen Betriebstag in der Zeitzone des Verkehrsnetzes angewendet. Trip Updates und Fahrzeugpositionen älter als 90 Sekunden werden nicht angewendet; Service Alerts älter als 10 Minuten werden nicht als aktuell angezeigt.
-
-Eine erfolgreiche Feed-Abfrage ist keine Garantie für vollständige Datenabdeckung. Der VBB hat eine solche Einschränkung explizit veröffentlicht. Für Winnipeg ist in dieser Version kein standardisierter GTFS-RT-Endpunkt eingebaut.
-
-## Bekannte Grenzen
-
-- Es gibt noch keinen universellen, automatisch durchsuchten Feed-Katalog. Eingebaut sind Winnipeg und VBB; andere Städte benötigen eine GTFS-URL oder einen manuellen ZIP-Upload.
-- VBB-Download-Routen und fremde Feeds können sich ändern. Der Import validiert die Antwort, kann aber einen geänderten Quellpfad nicht erraten.
-- Detaillierte, fahrt- und liniengebundene GTFS-Transferregeln sowie In-seat-Transfer-Semantik (Transfer-Typen 4/5) werden nicht vollständig modelliert; falls solche Felder gefunden werden, erscheint ein Hinweis.
-- `shapes.txt` wird gezählt, aber noch nicht für eine echte Fußweg- oder Karten-Geometrie genutzt. Fußwege zwischen nahen Haltestellen beruhen auf Luftlinien; Flüsse, Gleise, Gebäude, Straßennetze und Barrieren sind damit nicht zuverlässig erfasst.
-- Der aktuelle Suchkern ist auf statische Stop-to-Stop-Verbindungen ausgelegt. GTFS-Flex-/On-Demand-Zonen, kontinuierliche Einstiegs-/Ausstiegsmöglichkeiten, komplexe Barrierefreiheit, Fahrgastkapazitäten und Echtzeit-Fahrzeugpositionen als dynamische Zusatzkanten werden nicht vollständig optimiert.
-- Bei Feeds mit mehreren Agentur-Zeitzonen wird für Echtzeit-Zeitstempel derzeit die erste erkannte Agentur-Zeitzone verwendet. Statische GTFS-Servicezeiten bleiben als lokale Betriebstagszeiten erhalten.
-- Die unabhängige Validierung prüft die rekonstruierte Verbindungskette, Zeitordnung, Umstiegspuffer und bekannte Haltestellen. Sie ersetzt keine Live-Betriebsbestätigung und keine Prüfung gegen Straßennetz- oder Baustellendaten.
-
-## Testen
-
-Erzeuge den künstlichen Testdatensatz erneut:
-
-```bash
-python linienjagd-tests/generate_fixture.py
+```text
+GitHub Pages (index.html + existing app.js + route Worker)
+      |
+      | HTTPS / fixed paths only
+      v
+Cloudflare Worker (CORS allowlist + optional D1 cache)
+      |
+      v
+Render FastAPI service
+      |-- Photon / OpenStreetMap: city geocoding
+      |-- Mobility Database v2 CSV: primary GTFS source catalog
+      |-- Transitland v2: optional fallback, API key required
+      `-- Server-side ZIP fetch + validation
+      |
+      v
+Browser downloads validated ZIP -> IndexedDB cache -> existing GTFS Web Worker -> route search
 ```
 
-Lade anschließend `linienjagd-tests/mini-transit-fixture.zip` manuell in der App. Führe zusätzlich die automatisierten Tests aus dem Projektordner mit `node linienjagd-tests/smoke-test.mjs` und `node linienjagd-tests/realtime-test.mjs` aus. Wähle den 25.12.2026, Start `Start Plaza`, Zeit `06:00` bis `25:00` und suche. Der Fixture enthält drei Buslinien, eine Frequenzfahrt mit `exact_times=0`, eine Transferregel, eine Pathway-Verbindung, eine quoted CSV-Haltestelle, Shape-Punkte und eine Fahrt nach Mitternacht.
+The existing browser-side GTFS engine remains responsible for converting GTFS into its connection graph and running the route-coverage heuristic. The backend validates and transports the feed; it does not send the entire timetable through a JSON API.
 
-Es wurden hier keine vollständigen Live-Benchmarks für Winnipeg oder Berlin durchgeführt. Dafür müsste der jeweilige aktuelle echte Datensatz erfolgreich bezogen und im Browser mit dokumentierter Hardware getestet werden. Importzeit, Fahrten, Verbindungen, Suchdauer und Durchläufe werden in der App protokolliert; daraus darf ohne identische Messbedingungen kein Vorher/Nachher-Performanceversprechen abgeleitet werden.
+## Local checks
+
+Requirements: Python 3.11+ and Node.js 20+.
+
+```bash
+python -m venv .venv
+# Windows: .venv\\Scripts\\activate
+source .venv/bin/activate
+pip install -r backend/requirements.txt pytest
+npm test
+```
+
+Run the API locally:
+
+```bash
+cd backend
+uvicorn app.main:app --reload --port 8000
+```
+
+Serve the frontend from the repository root (not `file://`):
+
+```bash
+python -m http.server 8080
+```
+
+For local development, use the same deployed Cloudflare Worker URL in the Worker field; that exercises the same API path as production. The production flow is GitHub Pages -> Cloudflare Worker -> Render.
+
+## Deployment, one time
+
+### 1. Deploy the Python API to Render
+
+1. Push this folder to a GitHub repository you control.
+2. In Render, create a **New Web Service** from that repository.
+3. Set the service root directory to `backend`.
+4. Runtime: Python. Build command: `pip install -r requirements.txt`.
+5. Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+6. Health check path: `/health`.
+7. Deploy and copy the generated `https://...onrender.com` service URL.
+
+The root `render.yaml` contains the same service definition for Blueprint deployment. No database is required for a basic launch. The server caches the catalog/geocoding in process memory; this cache is repopulated after a cold start. Render's free instances may spin down when idle and their local filesystem is ephemeral, so the first API request after inactivity can be slow. A persistent disk or paid plan is not enabled or required by this package.
+
+### 2. Deploy the Cloudflare Worker
+
+1. Install Wrangler locally: `npm install --save-dev wrangler` (or use Cloudflare's dashboard editor).
+2. In the repository root, run `npx wrangler login`.
+3. Create a shared gateway secret, for example `openssl rand -hex 32`. Add it to Render as `GATEWAY_TOKEN` and to Cloudflare Worker as secret `BACKEND_GATEWAY_TOKEN`. Both values must match. This prevents direct unauthenticated calls to the Render API.
+4. Set the backend URL as a Worker variable. Dashboard: **Workers & Pages -> linienjagd-api -> Settings -> Variables and Secrets**. Add `BACKEND_URL` = your Render service URL, without a trailing slash.
+5. Set `ALLOWED_ORIGINS` to your GitHub Pages origin, e.g. `https://ACCOUNT.github.io` (for a project page, this is still the site origin). During first testing it may be left empty because the gateway only exposes fixed read-only city/feed endpoints; it never forwards arbitrary URLs. Restrict it before public use.
+6. Deploy from the repository root: `npx wrangler deploy`.
+7. Open `https://YOUR-WORKER.workers.dev/health`. A successful response has `ok: true`, `service: "linienjagd-feed-proxy"`, and `backendReachable: true`. The frontend rejects a Worker-only response if the Python backend is missing.
+
+The Cloudflare Worker is deliberately not a general-purpose proxy. It only forwards `/api/cities/search`, `/api/feeds/search`, `/api/feeds/{id}`, and `/api/feeds/{id}/download` to the fixed `BACKEND_URL`. The original built-in `/feed/winnipeg`, `/feed/vbb`, and `/rt/vbb` paths remain fixed, hard-coded upstream routes for compatibility.
+
+### 3. Optional D1 cache
+
+The app works without D1. For a persistent cache of small search responses:
+
+```bash
+npx wrangler d1 create linienjagd-meta
+```
+
+Copy the `database_id` printed by Wrangler. Add this binding to `wrangler.toml`:
+
+```toml
+[[d1_databases]]
+binding = "DB"
+database_name = "linienjagd-meta"
+database_id = "PASTE_THE_ID_FROM_WRANGLER_HERE"
+```
+
+Then create the table:
+
+```bash
+npx wrangler d1 execute linienjagd-meta --remote --file=./db/schema.sql
+npx wrangler deploy
+```
+
+D1 is optional and uses Cloudflare's free allowance within current limits. Check Cloudflare's current pricing/quotas before enabling any product or exceeding free limits. No paid plan is configured by this project.
+
+### 4. Publish the frontend on GitHub Pages
+
+Publish these files from the repository root (do not publish only `index.html`):
+
+- `index.html`, `app.css`, `app.js`, `city-search.js`
+- `linienjagd-worker.js`, `linienjagd-realtime.js`
+- `jszip.min.js` (and `linienjagd-vendor/jszip.min.js` as a fallback)
+- `assets/logo.svg`
+
+The `backend/`, `worker/`, `db/`, and documentation folders can remain in the same repository. In GitHub, enable **Settings -> Pages -> Deploy from a branch** and select the branch and `/ (root)` folder.
+
+Open the published website, expand **Verbindung & optionale Einstellungen**, paste the Worker URL, and press **Verbindung speichern & testen**. Once the health check passes, type a city name, select the correct location, choose its transit provider/feed, and the download starts automatically.
+
+## Transitland fallback (optional)
+
+The primary Mobility Database CSV catalog requires no API key for its public download. Transitland's current v2 REST API requires an `apikey` header and applies plan quotas. It is therefore disabled by default. To enable it, add `TRANSITLAND_API_KEY` as an environment secret in Render. Do not put that key into frontend JavaScript, HTML, GitHub, or `wrangler.toml`. Transitland feed archive downloads are disabled by default because the archive endpoint is plan-restricted. Only enable `TRANSITLAND_ALLOW_ARCHIVE_DOWNLOADS=true` after confirming that your own Transitland plan includes downloads and the feed license permits redistribution. The app never upgrades a plan or enables paid products itself.
+
+## Data limits and diagnostics
+
+Default server limits are 150 MB compressed ZIP, 1.8 GB uncompressed contents, 50,000 archive entries, and a maximum compression ratio of 500:1. Tune them with Render environment variables only after considering memory and abuse risks. Downloads run with a bounded concurrency of three. The API reports distinct HTTP errors for missing, restricted, oversized, malformed, or unavailable feeds. Invalid or incomplete files are not saved to the browser cache.
+
+GTFS validation requires `stops.txt`, `routes.txt`, `trips.txt`, and `stop_times.txt`, plus at least one of `calendar.txt` or `calendar_dates.txt`. `agency.txt` can be conditional in GTFS; the existing route engine uses a default agency when `agency_id` is omitted. Optional files such as `frequencies.txt`, `transfers.txt`, `pathways.txt`, and `shapes.txt` are handled only to the extent supported by the preserved browser engine.
+
+## Tests and what is not yet verified
+
+`npm test` runs JavaScript syntax checks and offline backend unit tests. The unit tests cover catalogue matching fixtures for Winnipeg, Berlin, Toronto, and London; country filtering; protected feeds; and valid/invalid ZIP structures. They do **not** prove that every live operator currently publishes a downloadable feed, nor do they execute a deployed Render/Cloudflare/GitHub Pages round trip. A live end-to-end test must be run after you deploy the Worker and backend, because this workspace has no authenticated access to your Render or Cloudflare accounts.
+
+For a selected VBB catalog feed, the existing optional VBB realtime decoder is also used when the service date is today in the feed timezone.
+
+The browser route optimizer is heuristic. It returns a best-found coverage route and validates the result, but it does not prove a global mathematical optimum. The map uses `shapes.txt` geometry when available and draws selected walking transfers as dashed connectors. Without valid shape geometry it falls back to schematic stop-to-stop segments; it is not road-accurate pedestrian navigation.
+
+## Current public references
+
+- Mobility Database catalog: <https://github.com/MobilityData/mobility-database-catalogs>
+- Mobility Database v2 feed CSV: <https://files.mobilitydatabase.org/feeds_v2.csv>
+- Transitland Feeds API: <https://www.transit.land/documentation/rest-api/feeds/>
+- Transitland API access: <https://www.transit.land/documentation/rest-api/>
+- GTFS Schedule Reference: <https://gtfs.org/documentation/schedule/reference/>
+- Cloudflare Workers pricing/limits: <https://developers.cloudflare.com/workers/platform/limits/>
+- Render free services: <https://render.com/docs/free>
+
+## Live catalogue check (26 December 2026)
+
+These are catalogue observations, not successful end-to-end downloads performed by this workspace:
+
+- **Winnipeg:** official Mobility Database entry `mdb-717`, 72 bus routes, current service beginning 13 December 2026; the catalog reports a 4.25 MB ZIP. [Feed record](https://mobilitydatabase.org/feeds/gtfs/mdb-717)
+- **Berlin / VBB:** official entries include `mdb-782` (1,273 routes; service 23 December 2026 through 11 December 2027; latest archive about 73.78 MB compressed / 574.66 MB expanded) and `mdb-3233` (1,275 routes). [mdb-782](https://mobilitydatabase.org/feeds/gtfs/mdb-782) · [mdb-3233](https://mobilitydatabase.org/feeds/gtfs/mdb-3233)
+- **Toronto / TTC:** official `mdb-732`, 224 routes; current service begins 20 December 2026; latest catalog archive about 49.28 MB compressed / 326.93 MB expanded. [Feed record](https://mobilitydatabase.org/feeds/gtfs/mdb-732)
+- **London:** the official BODS London regional GTFS is public but reported at about 301 MiB, above this build's default 150 MB download ceiling. The national BODS aggregate is much larger. The dedicated Transport for London feed currently listed in Transitland declares a query-parameter token requirement, so it is intentionally not treated as a public no-credential download. London is therefore **not verified as an automatic import** in this build. [BODS London source](https://data.bus-data.dft.gov.uk/timetable/download/gtfs-file/london/) · [Transitland TfL feed details](https://www.transit.land/data/feeds/f-transport~for~london)
+
+The four-city automated test uses synthetic catalog fixtures to test matching and filtering logic. It does not turn the London entry into a live download test and does not validate route completeness for any city.

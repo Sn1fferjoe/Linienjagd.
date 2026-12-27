@@ -3,121 +3,168 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#081321">
-  <meta name="description" content="Linienjagd 3.0 – GTFS-Routenplanung, Linienabdeckung, Karte und Fahrplanvisualisierung.">
-  <title>Linienjagd 3.0 · Transit Optimizer</title>
-  <link rel="icon" type="image/svg+xml" href="./logo.svg">
-  <link rel="preconnect" href="https://tile.openstreetmap.org">
+  <meta name="theme-color" content="#07111f">
+  <meta name="description" content="Linienjagd: öffentliche GTFS-Fahrpläne finden, einlesen und eine möglichst effiziente Tour über viele Linien planen.">
+  <title>Linienjagd 2.0 · Transit Optimizer</title>
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="./app.css">
-  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script defer src="./linienjagd-realtime.js"></script>
-  <script defer src="./app.js"></script>
+  <style>
+    .city-search-mount{padding:17px;border:1px solid rgba(81,223,246,.2);border-radius:15px;background:linear-gradient(130deg,rgba(22,62,87,.45),rgba(9,25,43,.45));margin-bottom:15px}
+    .city-search-label{display:block;color:#cde7f8;font-weight:700;font-size:12px;margin-bottom:7px}
+    .city-input-wrap input{display:block;width:100%;min-width:0;padding:14px 15px;border:1px solid rgba(152,188,220,.25);border-radius:11px;background:rgba(4,16,29,.78);color:#eff7ff;font:600 16px 'DM Sans',sans-serif;outline:none}
+    .city-input-wrap input:focus{border-color:rgba(81,223,246,.8);box-shadow:0 0 0 3px rgba(81,223,246,.1)}
+    .city-search-status{margin:9px 1px 10px;color:#91abc2;font-size:11px;min-height:18px}.city-search-status.error{color:#ff9cac}
+    .city-results,.feed-choices{display:grid;gap:8px;margin-top:9px}
+    .city-choice,.feed-choice{width:100%;display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid rgba(143,184,218,.15);border-radius:11px;background:rgba(5,18,32,.7);color:#eef7ff;text-align:left;cursor:pointer}
+    .city-choice:hover,.feed-choice:hover:not(:disabled){border-color:rgba(81,223,246,.55);background:rgba(37,117,148,.16)}
+    .city-choice strong,.feed-choice strong{font:600 13px 'Space Grotesk',sans-serif}.city-choice small,.feed-choice-detail,.feed-choice-top small{font-size:10px;color:#88a3ba}
+    .feed-choice-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.feed-choice:disabled{opacity:.52;cursor:not-allowed}.feed-disabled-note{color:#ffbf91;font-size:10px}
+    .city-empty{padding:12px;border:1px solid rgba(255,184,107,.2);border-radius:10px;background:rgba(255,184,107,.06);font-size:11px;color:#a9bacb}
+    .selected-city{display:flex;flex-direction:column;gap:3px;margin-top:15px;padding-top:12px;border-top:1px solid rgba(150,190,220,.12)}.selected-city strong{font-size:12px;color:#d9f6ff}
+    .connection-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end}
+    .connection-grid label{display:block;color:#a6bfd3;font-size:11px;font-weight:700}.connection-grid input{width:100%;margin-top:6px;padding:10px 12px;border:1px solid rgba(152,188,220,.18);border-radius:10px;background:rgba(4,16,29,.62);color:#e7f4ff}
+    .hidden-control{display:none!important}.panel-subtitle{font-size:11px;color:#87a1b9;margin:-10px 0 15px}.topbar .top-actions{display:flex;align-items:center;gap:9px}
+    .theme-toggle{border:1px solid rgba(152,188,220,.2);border-radius:10px;background:rgba(255,255,255,.05);color:#bdd7eb;padding:8px 11px;cursor:pointer;font-size:11px}
+    body.light-theme{--ink:#102238;--muted:#516b82;--line:rgba(38,73,102,.18);background:linear-gradient(145deg,#eef5fb,#e2edf6 48%,#f5f9fc);color:#102238}
+    body.light-theme .sidebar{background:rgba(246,250,253,.94)}body.light-theme .main{color:#102238}
+    body.light-theme .glass,body.light-theme .panel,body.light-theme .metric-card{background:linear-gradient(145deg,rgba(255,255,255,.96),rgba(239,246,251,.94));border-color:rgba(38,73,102,.16);box-shadow:0 15px 35px rgba(19,49,75,.09)}
+    body.light-theme .hero{background:radial-gradient(ellipse at 80% 40%,rgba(69,146,224,.16),transparent 44%),linear-gradient(115deg,#e4f2fc,#edf3fb)}
+    body.light-theme .hero p,body.light-theme .metric-label,body.light-theme .metric-card small,body.light-theme .hint,body.light-theme .map-caption{color:#5d7489}
+    body.light-theme .form-grid input,body.light-theme .form-grid select,body.light-theme .filter-label input,body.light-theme .city-input-wrap input,body.light-theme .connection-grid input{background:#fff;color:#12283d;border-color:rgba(40,75,105,.22)}
+    body.light-theme .status-line,body.light-theme .city-choice,body.light-theme .feed-choice,body.light-theme .stat,body.light-theme .timeline-card{background:rgba(232,242,250,.8);color:#19354f;border-color:rgba(40,75,105,.16)}
+    body.light-theme .city-choice strong,body.light-theme .feed-choice strong,body.light-theme .selected-city strong{color:#16334e}
+    body.light-theme .city-choice small,body.light-theme .feed-choice-detail,body.light-theme .feed-choice-top small{color:#5a7388}
+    body.light-theme .city-search-mount{background:linear-gradient(130deg,rgba(219,239,249,.9),rgba(245,250,253,.9));border-color:rgba(40,110,145,.2)}
+    body.light-theme #map{border-color:rgba(40,75,105,.2)}
+    @media(max-width:720px){.connection-grid{grid-template-columns:1fr}.theme-toggle{padding:7px 9px}.city-search-mount{padding:13px}}
+  </style>
 </head>
 <body>
-  <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
-  <div class="app-shell">
-    <aside class="sidebar">
-      <a class="brand" href="#top" aria-label="Linienjagd Startseite">
-        <img src="./logo.svg" alt="" width="46" height="46">
-        <span><b>LINIENJAGD</b><small>TRANSIT OPTIMIZER</small></span>
-      </a>
-      <div class="side-label">WORKSPACE</div>
-      <nav class="side-nav" aria-label="Hauptnavigation">
-        <a class="active" href="#overview"><span>◈</span> Übersicht</a>
-        <a href="#planner"><span>⌁</span> Routenplanung</a>
-        <a href="#visuals"><span>◎</span> Karten & Fahrplan</a>
-        <a href="#data"><span>▤</span> Datenquellen</a>
-      </nav>
-      <div class="sidebar-bottom">
-        <div class="sidebar-status"><i></i><span id="connectionLabel">Bereit für GTFS</span></div>
-        <small>LINIENJAGD 3.0 · BUILD 2026.12</small>
+<div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
+<div class="app-shell">
+  <aside class="sidebar">
+    <a class="brand" href="#overview"><img src="assets/logo.svg" width="46" height="46" alt="Linienjagd"><span><b>LINIENJAGD</b><small>TRANSIT OPTIMIZER</small></span></a>
+    <div class="side-label">WORKSPACE</div>
+    <nav class="side-nav">
+      <a class="active" href="#overview"><span>◈</span> Übersicht</a>
+      <a href="#planner"><span>⌁</span> Routenplanung</a>
+      <a href="#visuals"><span>◎</span> Karte & Fahrplan</a>
+      <a href="#data"><span>▤</span> Datenquellen</a>
+    </nav>
+    <div class="sidebar-bottom"><span>LINIENJAGD 2.0</span><span class="sidebar-status"><i></i> <span id="connectionLabel">Warte auf Daten</span></span></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar" id="overview">
+      <div><div class="eyebrow">LINIENJAGD 2.0 · TRANSIT NETWORK ANALYSIS</div><h1>Routen-Kontrollzentrum</h1></div>
+      <div class="top-actions"><span class="live-pill"><i></i> LOCAL COMPUTE</span><button class="theme-toggle" id="themeToggle" type="button">☼ Design wechseln</button><button class="icon-button" id="refreshPage" title="Neu laden" aria-label="Neu laden">↻</button></div>
+    </header>
+
+    <section class="hero glass">
+      <div class="hero-copy"><div class="eyebrow cyan">ONE CITY · EVERY LINE · ONE JOURNEY</div><h2>Entdecke, wie weit<br><em>eine Route dich bringt.</em></h2><p>Finde echte öffentliche Fahrplandaten, importiere sie und optimiere eine durchgehende Linienjagd. Der Fahrplan wird lokal verarbeitet.</p><a class="hero-link" href="#data">Stadt auswählen <span>↘</span></a></div>
+      <div class="hero-orbit"><div class="orbit-ring"></div><div class="orbit-ring ring-two"></div><div class="orbit-core">LJ<span>2.0</span></div><i class="orbit-dot dot-one"></i><i class="orbit-dot dot-two"></i><i class="orbit-dot dot-three"></i></div>
+    </section>
+
+    <div class="metric-grid">
+      <article class="metric-card"><div class="metric-icon blue">⌖</div><div class="metric-label">Aktive Linien</div><strong id="metricLines">--</strong><small id="metricLinesHint">Noch kein Fahrplan geladen</small></article>
+      <article class="metric-card"><div class="metric-icon purple">◉</div><div class="metric-label">Haltestellen</div><strong id="metricStops">--</strong><small>Im ausgewählten GTFS-Netz</small></article>
+      <article class="metric-card"><div class="metric-icon teal">▦</div><div class="metric-label">Verbindungen</div><strong id="metricConnections">--</strong><small>Für den ausgewählten Betriebstag</small></article>
+      <article class="metric-card"><div class="metric-icon orange">◷</div><div class="metric-label">Importdauer</div><strong id="metricImport">--</strong><small id="metricImportHint">Worker-Verarbeitung</small></article>
+    </div>
+
+    <section class="panel" id="data">
+      <div class="section-heading"><div><div class="eyebrow">01 / DATA DISCOVERY</div><h2>Stadt & Fahrplandaten</h2></div><span class="section-tag">GTFS STATIC</span></div>
+      <p class="panel-subtitle">Ein Stadtnamen genügt. Die Anwendung sucht passende Betreiber und öffentliche GTFS-Feeds automatisch.</p>
+      <div id="citySearchMount" class="city-search-mount"></div>
+
+      <div class="form-grid feed-grid hidden" aria-hidden="true">
+        <label>Verkehrsnetz<select id="feedChoice"><option value="winnipeg">Winnipeg Transit</option><option value="vbb">VBB Berlin-Brandenburg</option><option value="custom">Eigene GTFS-URL</option></select></label>
+        <label id="customFeedWrap">Eigene Feed-URL<input id="customFeedUrl" type="url"></label>
       </div>
-    </aside>
-
-    <main class="main" id="top">
-      <header class="topbar">
-        <div><div class="eyebrow">TRANSIT NETWORK ANALYSIS</div><h1>Routen-<span>Kontrollzentrum</span></h1></div>
-        <div class="top-actions"><span class="live-pill"><i></i> LOCAL COMPUTE</span><button class="icon-button" id="refreshPage" title="Ansicht aktualisieren" aria-label="Ansicht aktualisieren">↻</button></div>
-      </header>
-
-      <section class="hero glass" id="overview">
-        <div class="hero-copy">
-          <div class="eyebrow cyan">ONE CITY · EVERY LINE · ONE JOURNEY</div>
-          <h2>Entdecke, wie weit<br><em>eine Route</em> dich bringt.</h2>
-          <p>Importiere einen aktuellen GTFS-Fahrplan, optimiere eine durchgehende Tour und verfolge das Ergebnis auf Karte und Zeitachse.</p>
-          <a class="hero-link" href="#planner">Planung öffnen <span>↘</span></a>
+      <div class="button-row">
+        <button class="button primary" id="fetchFeed" type="button">↻ Ausgewählten Fahrplan erneut laden</button>
+        <label class="upload-button">ZIP vom Gerät wählen<input id="file" type="file" accept=".zip,application/zip"></label>
+      </div>
+      <div id="feedStatus" class="status-line">Bereit. Gib oben einen Stadtnamen ein, um öffentliche Fahrplandaten zu suchen.</div>
+      <div id="loadWrap" class="progress-wrap hidden"><div class="progress-track"><i id="loadBar"></i></div><div class="progress-caption" id="loadText">Warte auf Daten …</div></div>
+      <div id="feedMeta" class="data-meta"></div>
+      <div class="settings-inline"><label class="switch-label"><input id="autoUpdate" type="checkbox"><span class="switch"></span> Automatisch aktualisieren (max. alle 12 Stunden)</label><button class="text-button" id="clearCache" type="button">Lokalen Cache löschen</button></div>
+      <details class="advanced-note"><summary>Verbindung & optionale Einstellungen</summary>
+        <div class="connection-grid">
+          <label>Cloudflare-Worker-URL<input id="proxyBase" type="url" placeholder="https://linienjagd-api.example.workers.dev"></label>
+          <button class="button secondary" id="saveProxy" type="button">Verbindung speichern & testen</button>
         </div>
-        <div class="hero-orbit" aria-hidden="true"><div class="orbit-ring ring-one"></div><div class="orbit-ring ring-two"></div><div class="orbit-core">LJ<span>3.0</span></div><i class="orbit-dot dot-one"></i><i class="orbit-dot dot-two"></i><i class="orbit-dot dot-three"></i></div>
-      </section>
+        <p>Einmalige Bereitstellung des Workers und des Backends erforderlich. Danach wird die Stadt- und Feed-Suche automatisch über diese feste API ausgeführt. Es gibt keinen offenen URL-Proxy.</p>
+        <p>Optional kann Transitland als Rückfallquelle mit einem serverseitigen API-Schlüssel aktiviert werden. Ohne Schlüssel wird nur der öffentliche Mobility-Database-Katalog verwendet.</p>
+      </details>
+      <p class="hint">GTFS-Feeds stammen von den jeweiligen Verkehrsunternehmen und Katalogen. Verfügbarkeit, Aktualität, Lizenzen und Datenqualität unterscheiden sich je Betreiber.</p>
+    </section>
 
-      <section class="metric-grid" aria-label="Fahrplandaten">
-        <article class="metric-card"><div class="metric-icon blue">⌖</div><div class="metric-label">Aktive Linien</div><strong id="metricLines">--</strong><small id="metricLinesHint">Noch kein Fahrplan geladen</small></article>
-        <article class="metric-card"><div class="metric-icon purple">◉</div><div class="metric-label">Haltestellen</div><strong id="metricStops">--</strong><small>Im ausgewählten GTFS-Netz</small></article>
-        <article class="metric-card"><div class="metric-icon teal">▦</div><div class="metric-label">Verbindungen</div><strong id="metricConnections">--</strong><small>Für den ausgewählten Betriebstag</small></article>
-        <article class="metric-card"><div class="metric-icon orange">◷</div><div class="metric-label">Importdauer</div><strong id="metricImport">--</strong><small id="metricImportHint">Worker-Verarbeitung</small></article>
-      </section>
+    <section class="panel" id="planner">
+      <div class="section-heading"><div><div class="eyebrow">02 / ROUTE ENGINE</div><h2>Tour konfigurieren</h2></div><span class="section-tag">CONNECTION SCAN</span></div>
+      <div class="mode-row" id="modes">
+        <label><input type="checkbox" value="bus" checked> Bus</label><label><input type="checkbox" value="tram" checked> Tram</label><label><input type="checkbox" value="metro" checked> U-/Stadtbahn</label><label><input type="checkbox" value="train" checked> Zug</label><label><input type="checkbox" value="ferry" checked> Fähre</label><label><input type="checkbox" value="other"> Sonstiges</label>
+      </div>
+      <div class="form-grid planner-grid">
+        <label class="wide">Starthaltestelle<input id="start" list="stopNames" placeholder="Haltestelle eingeben"></label>
+        <datalist id="stopNames"></datalist>
+        <label class="wide">Zielhaltestelle (optional)<input id="destination" placeholder="Leer lassen für beliebiges Tourende"></label>
+        <label>Betriebstag<input id="date" type="date"></label>
+        <label>Startzeit<input id="t0" type="time" value="06:00"></label>
+        <label>Ende spätestens<input id="t1" type="text" value="23:00" placeholder="23:00 oder 25:10"></label>
+        <label>Umstiegspuffer (Min.)<input id="buf" type="number" min="0" max="120" value="3"></label>
+        <label>Gehgeschwindigkeit (km/h)<input id="spd" type="number" min="1" max="8" step="0.5" value="4"></label>
+        <label>Fußweg max. (m)<input id="walk" type="number" min="0" max="5000" step="50" value="600"></label>
+        <label>Suchzeit (Sek.)<input id="sec" type="number" min="5" max="300" value="60"></label>
+        <label>Suchbreite<input id="beam" type="number" min="1" max="30" value="6"></label>
+      </div>
+      <p class="hint">Zeiten nach Mitternacht sind möglich, z. B. 25:10. Die Suche ist heuristisch und garantiert kein mathematisch optimales Ergebnis.</p>
+      <div class="button-row"><button class="button primary large" id="go" type="button" disabled>✦ Beste Route berechnen</button><button class="button danger" id="stop" type="button" disabled>Suche abbrechen</button></div>
+      <div id="searchStatus" class="status-line">Warte auf einen gültigen Fahrplan.</div>
+      <div id="searchWrap" class="progress-wrap hidden"><div class="progress-track"><i id="searchBar"></i></div><div class="progress-caption" id="searchText">Suche wird vorbereitet …</div></div>
+    </section>
 
-      <section class="panel glass" id="data">
-        <div class="section-heading"><div><div class="eyebrow">01 / DATA PIPELINE</div><h2>Fahrplan & Datenquelle</h2></div><span class="section-tag">GTFS STATIC</span></div>
-        <div class="form-grid feed-grid">
-          <label>Verkehrsnetz<select id="feedChoice"><option value="winnipeg">Winnipeg Transit</option><option value="vbb">VBB Berlin-Brandenburg</option><option value="custom">Eigene GTFS-URL</option></select></label>
-          <label id="customFeedWrap" class="hidden">Eigene GTFS-ZIP-URL<input id="customFeedUrl" type="url" placeholder="https://example.org/feed.zip" autocomplete="url"></label>
-          <label class="wide">Cloudflare Worker URL <span class="optional">(einmalig einrichten)</span><input id="proxyBase" type="url" placeholder="https://linienjagd-proxy.DEIN-KONTO.workers.dev" autocomplete="url"></label>
-        </div>
-        <div class="button-row"><button class="button primary" id="fetchFeed">↧ Aktuelle Daten laden</button><button class="button secondary" id="saveProxy">Proxy speichern & testen</button><label class="upload-button">ZIP vom Gerät wählen<input id="file" type="file" accept=".zip,application/zip"></label></div>
-        <div class="status-line" id="feedStatus" role="status">Noch kein Fahrplan geladen. Für GitHub Pages zuerst den Cloudflare-Worker einrichten oder eine GTFS-ZIP-Datei hochladen.</div>
-        <div class="progress-wrap hidden" id="loadWrap"><div class="progress-track"><i id="loadBar"></i></div><div class="progress-caption" id="loadText">Warte auf Daten …</div></div>
-        <div class="data-meta" id="feedMeta"></div>
-        <div class="settings-inline"><label class="switch-label"><input id="autoUpdate" type="checkbox" checked><span class="switch"></span> Automatisch aktualisieren (max. alle 12 Stunden)</label><button id="clearCache" class="text-button">Lokalen Cache löschen</button></div>
-        <details class="advanced-note"><summary>Quellen & Einschränkungen</summary><p>Winnipeg verwendet den offiziellen GTFS-Download. Der Worker leitet nur fest eingetragene öffentliche Feeds weiter und ist kein beliebiger URL-Proxy. Eigene Feeds benötigen CORS-Freigabe oder müssen als ZIP hochgeladen werden. Winnipeg stellt in dieser Konfiguration keinen bestätigten öffentlichen GTFS-Realtime-Protobuf-Feed bereit.</p><p><a href="https://gtfs.winnipegtransit.com/google_transit.zip" target="_blank" rel="noreferrer">Winnipeg GTFS ZIP</a> · <a href="https://api.winnipegtransit.com/home/api/v4" target="_blank" rel="noreferrer">Winnipeg API-Dokumentation</a></p></details>
-      </section>
+    <section class="panel">
+      <div class="section-heading"><div><div class="eyebrow">03 / NETWORK CONTROL</div><h2>Linienauswahl</h2></div><span class="section-tag" id="lineCountTag">0 LINIEN</span></div>
+      <label class="filter-label">Linie suchen<input id="lineFilter" type="search" placeholder="Liniennummer oder Betreiber"></label>
+      <div class="line-chips" id="lineChips">Nach dem Import erscheinen hier alle aktiven Linien.</div>
+    </section>
 
-      <section class="panel glass" id="planner">
-        <div class="section-heading"><div><div class="eyebrow">02 / ROUTE ENGINE</div><h2>Tour konfigurieren</h2></div><span class="section-tag">CONNECTION SCAN</span></div>
-        <div class="mode-row" id="modes">
-          <label><input type="checkbox" value="bus" checked><span>Bus</span></label><label><input type="checkbox" value="tram"><span>Tram</span></label><label><input type="checkbox" value="metro"><span>U-/Stadtbahn</span></label><label><input type="checkbox" value="train"><span>Zug</span></label><label><input type="checkbox" value="ferry"><span>Fähre</span></label><label><input type="checkbox" value="other"><span>Sonstiges</span></label>
-        </div>
-        <div class="form-grid planner-grid">
-          <label>Starthaltestelle<input id="start" list="stopNames" placeholder="Erst Fahrplan laden" autocomplete="off"><datalist id="stopNames"></datalist></label>
-          <label>Zielhaltestelle <span class="optional">(optional)</span><input id="destination" list="stopNames" placeholder="Beliebiger Endpunkt" autocomplete="off"></label>
-          <label>Betriebstag<input id="date" type="date"></label>
-          <label>Startzeit<input id="t0" type="text" value="06:00" inputmode="numeric" placeholder="06:00"></label>
-          <label>Ende spätestens<input id="t1" type="text" value="23:59" inputmode="numeric" placeholder="23:59"></label>
-          <label>Umstiegspuffer (Min.)<input id="buf" type="number" value="3" min="0" max="120"></label>
-          <label>Gehgeschwindigkeit (km/h)<input id="spd" type="number" value="4" min="1" max="8" step="0.5"></label>
-          <label>Max. Fußweg (m)<input id="walk" type="number" value="400" min="0" max="3000" step="25"></label>
-          <label>Suchzeit (Sek.)<input id="sec" type="number" value="60" min="5" max="300" step="5"></label>
-          <label>Suchbreite<input id="beam" type="number" value="6" min="4" max="30"></label>
-        </div>
-        <p class="hint">Zeiten nach Mitternacht sind möglich, z. B. <b>25:10</b>. Die Suche ist heuristisch und garantiert kein mathematisch optimales Ergebnis.</p>
-        <div class="button-row"><button class="button primary large" id="go" disabled>✦ Beste Route berechnen</button><button class="button danger" id="stop" disabled>Suche abbrechen</button></div>
-        <div class="status-line" id="searchStatus" role="status">Warte auf einen gültigen Fahrplan.</div>
-        <div class="progress-wrap hidden" id="searchWrap"><div class="progress-track"><i id="searchBar"></i></div><div class="progress-caption" id="searchText">Suche wird vorbereitet …</div></div>
-      </section>
+    <section class="panel hidden" id="resultPanel">
+      <div class="section-heading"><div><div class="eyebrow">04 / OPTIMIZATION RESULT</div><h2>Ergebnis & Validierung</h2></div><span class="result-badge" id="resultBadge">READY</span></div>
+      <div id="stats" class="result-stats"></div>
+      <div id="validation" class="validation-box"></div>
+      <div class="button-row"><button class="button secondary" id="copy" type="button" disabled>Plan kopieren</button><button class="button secondary" id="export" type="button" disabled>JSON exportieren</button></div>
+      <h3>Fahrtabschnitte</h3><ol class="route-list" id="route"></ol>
+      <h3>Nicht abgedeckte Linien</h3><p id="missing" class="hint">Noch keine Berechnung.</p>
+    </section>
 
-      <section class="panel glass" id="linePanel">
-        <div class="section-heading"><div><div class="eyebrow">03 / NETWORK CONTROL</div><h2>Linienauswahl</h2></div><span class="section-tag" id="lineCountTag">0 LINIEN</span></div>
-        <label class="filter-label">Linie suchen<input id="lineFilter" type="search" placeholder="Liniennummer oder Betreiber"></label>
-        <div id="lineChips" class="line-chips"><span class="hint">Nach dem Import erscheinen hier alle aktiven Linien.</span></div>
-      </section>
+    <section class="visual-grid hidden" id="visuals">
+      <article class="panel map-panel">
+        <div class="section-heading"><div><div class="eyebrow">05 / GEOGRAPHIC VIEW</div><h2>Tour auf der Karte</h2></div><span class="section-tag">OPENSTREETMAP</span></div>
+        <div id="map"></div><p class="map-caption" id="mapCaption">Die Karte erscheint nach einer erfolgreichen Routenberechnung.</p>
+      </article>
+      <article class="panel timeline-panel">
+        <div class="section-heading"><div><div class="eyebrow">06 / SERVICE TIMELINE</div><h2>Visueller Fahrplan</h2></div><span class="section-tag">CHRONOLOGICAL</span></div>
+        <div id="timeline" class="timeline"></div>
+      </article>
+    </section>
 
-      <section class="panel glass hidden" id="resultPanel">
-        <div class="section-heading"><div><div class="eyebrow">04 / OPTIMIZATION RESULT</div><h2>Ergebnis & Validierung</h2></div><span class="result-badge" id="resultBadge">READY</span></div>
-        <div id="stats" class="result-stats"></div>
-        <div id="validation" class="validation-box"></div>
-        <div class="button-row"><button class="button secondary" id="copy" disabled>Plan kopieren</button><button class="button secondary" id="export" disabled>JSON exportieren</button></div>
-        <details id="missingWrap" class="advanced-note"><summary>Fehlende Linien anzeigen</summary><div id="missing"></div></details>
-        <ol id="route" class="route-list"></ol>
-      </section>
-
-      <section class="visual-grid hidden" id="visuals">
-        <section class="panel glass map-panel"><div class="section-heading"><div><div class="eyebrow">05 / GEOGRAPHIC VIEW</div><h2>Tour auf der Karte</h2></div><span class="section-tag">OPENSTREETMAP</span></div><div id="map" role="application" aria-label="Karte der berechneten Busroute"></div><p class="map-caption" id="mapCaption">Die Karte erscheint nach einer erfolgreichen Routenberechnung. Linien verbinden die GTFS-Ein- und Ausstiegshaltestellen schematisch.</p></section>
-        <section class="panel glass timeline-panel"><div class="section-heading"><div><div class="eyebrow">06 / SERVICE TIMELINE</div><h2>Visueller Fahrplan</h2></div><span class="section-tag">CHRONOLOGICAL</span></div><div id="timeline" class="timeline"><p class="hint">Nach der Berechnung wird hier die gesamte Fahrt mit Zeiten und Umstiegen angezeigt.</p></div></section>
-      </section>
-
-      <footer class="footer"><span>LINIENJAGD 3.0</span><span>GTFS · HEURISTIC ROUTE SEARCH · LOCAL-FIRST</span></footer>
-    </main>
-  </div>
+    <footer class="footer"><span>LINIENJAGD 2.0 · GTFS · HEURISTIC ROUTE SEARCH</span><span>LOCAL-FIRST · PUBLIC TRANSIT DATA</span></footer>
+  </main>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="linienjagd-realtime.js"></script>
+<script src="city-search.js"></script>
+<script src="app.js"></script>
+<script>
+  (() => {
+    const button = document.getElementById('themeToggle');
+    const apply = light => { document.body.classList.toggle('light-theme', light); localStorage.setItem('lj3-theme', light ? 'light' : 'dark'); button.textContent = light ? '☾ Dunkles Design' : '☼ Helles Design'; };
+    apply(localStorage.getItem('lj3-theme') === 'light');
+    button.addEventListener('click', () => apply(!document.body.classList.contains('light-theme')));
+  })();
+</script>
 </body>
 </html>

@@ -12,11 +12,13 @@ let networkCacheBytes = 0;
 const NETWORK_CACHE_MAX_BYTES = 32 * 1024 * 1024;
 
 function estimateNetworkCacheBytes(net) {
+  let shapeBytes = 0;
+  if (net.shapes) for (const points of net.shapes.values()) shapeBytes += points.length * 40;
   return (net.connections?.length || 0) * 320
     + (net.stops?.length || 0) * 160
     + (net.lines?.length || 0) * 512
     + (net.transferRows?.length || 0) * 96
-    + (net.pathwayRows?.length || 0) * 64;
+    + (net.pathwayRows?.length || 0) * 64 + shapeBytes;
 }
 
 function clearNetworkCache() {
@@ -172,7 +174,7 @@ async function buildDay(options) {
   const day = options.date;
   if (!day) throw new Error('Bitte zuerst ein Datum auswählen.');
   const warnings = [];
-  bytesDone=0; bytesTotal=['agency','feed_info','calendar','calendar_dates','stops','routes','trips','stop_times','frequencies','transfers','pathways'].reduce((n,f)=>n+(findFile(archive,f,false)?._data?.uncompressedSize||0),0)||1;
+  bytesDone=0; bytesTotal=['agency','feed_info','calendar','calendar_dates','stops','routes','trips','stop_times','frequencies','transfers','pathways','shapes'].reduce((n,f)=>n+(findFile(archive,f,false)?._data?.uncompressedSize||0),0)||1;
   let feedInfo = {}, timezone = 'unbekannt', agencies = new Map();
   await eachCsv(archive, 'agency', g => {
     const id = g.agency_id || '__default__';
@@ -231,7 +233,7 @@ async function buildDay(options) {
     const arr = gtfsTime(g.arrival_time), dep = gtfsTime(g.departure_time);
     trip.events.push({ stop, seq:asInt(g.stop_sequence, trip.events.length), arr, dep,
       pickup:asInt(g.pickup_type, 0), dropoff:asInt(g.drop_off_type, 0),
-      timepoint:asInt(g.timepoint, 1) });
+      shapeDist:asInt(g.shape_dist_traveled, Number.NaN), timepoint:asInt(g.timepoint, 1) });
   }, true, {col:'trip_id', keep:tripTable});
 
   const frequencies = new Map();
@@ -255,7 +257,29 @@ async function buildDay(options) {
     length:asInt(g.length, 0), traversal:asInt(g.traversal_time, 0), bidirectional:asInt(g.is_bidirectional, 0) === 1,
     stairs:asInt(g.stair_count, 0)
   }));
-  let shapePoints=0;
+  const shapes = new Map();
+  let shapePoints = 0;
+  const MAX_SHAPE_INPUT_POINTS = 750000;
+  await eachCsv(archive, 'shapes', row => {
+    if (shapePoints >= MAX_SHAPE_INPUT_POINTS) return;
+    const id = row.shape_id, lat = asInt(row.shape_pt_lat, Number.NaN), lon = asInt(row.shape_pt_lon, Number.NaN);
+    if (!id || !Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    if (!shapes.has(id)) shapes.set(id, []);
+    shapes.get(id).push({ lat, lon, seq:asInt(row.shape_pt_sequence, 0), dist:asInt(row.shape_dist_traveled, Number.NaN) });
+    shapePoints++;
+  });
+  for (const [id, points] of shapes) {
+    points.sort((a,b)=>a.seq-b.seq);
+    // Keep route geometry useful for display without letting huge shapes dominate memory.
+    const maxPoints = 320;
+    if (points.length > maxPoints) {
+      const sampled = [];
+      for (let i=0;i<maxPoints;i++) sampled.push(points[Math.round(i*(points.length-1)/(maxPoints-1))]);
+      shapes.set(id, sampled);
+    }
+  }
+  if (shapePoints >= MAX_SHAPE_INPUT_POINTS) warnings.push('Die Shapes-Datei ist sehr groß; die Geometrie wurde zur Speicherschonung begrenzt.');
+  if (!shapePoints) warnings.push('Der GTFS-Datensatz enthält keine nutzbaren shape.txt-Geometrien; die Karte zeigt schematische Verbindungen.');
   if (agencyZones.length>1) warnings.push('Der GTFS-Datensatz enthält mehrere Agentur-Zeitzonen; Echtzeit-Zeitstempel werden derzeit anhand der ersten Agentur-Zeitzone interpretiert.');
   if (tripTable.size > 100000) warnings.push('Sehr viele Fahrten: Die Suche begrenzt die Zahl paralleler Zustände pro Haltestelle.');
   if (transferRows.some(x => x.type === 4 || x.type === 5 || x.fromTrip || x.toTrip || x.fromRoute || x.toRoute)) {
@@ -331,7 +355,8 @@ async function buildDay(options) {
           from:a.stop, to:b.stop, dep, arr, baseDep:dep, baseArr:arr,
           pickup:a.pickup === 0, dropoff:b.dropoff === 0,
           pickupType:a.pickup, dropoffType:b.dropoff,
-          sequenceFrom:a.seq, sequenceTo:b.seq, approximate:run.approximate,
+          sequenceFrom:a.seq, sequenceTo:b.seq, approximate:run.approximate, shapeId:trip.shapeId,
+          shapeDistFrom:a.shapeDist, shapeDistTo:b.shapeDist,
           lineIndex:lineIndex.get(key), headsign:trip.headsign });
       }
     }
@@ -371,7 +396,7 @@ async function buildDay(options) {
     stopCount:stops.length, lineCount:lines.length, approximateRuns:approxRuns, shapePoints,
     importMs:Math.round(performance.now()-started), warnings:[...new Set(warnings)]
   };
-  return { stops, lines, connections, transferRules, blockedPairs, explicitWalk, transferRows, pathwayRows, pairKey, meta };
+  return { stops, lines, connections, transferRules, blockedPairs, explicitWalk, transferRows, pathwayRows, shapes, pairKey, meta };
 }
 
 function makeWalkEdges(net, walkLimit, speedKmh) {
@@ -497,11 +522,12 @@ function buildRides(node) {
     const c=n.connection;
     const last=rides.at(-1);
     if(last&&last.trip===c.trip&&last.toStop===c.from&&c.dep>=last.arrival-0.01){
-      last.toStop=c.to; last.arrival=c.arr; last.segments++;
+      last.toStop=c.to; last.arrival=c.arr; last.shapeDistTo=c.shapeDistTo; last.segments++;
     } else {
       rides.push({ trip:c.trip, tripId:c.tripId, routeId:c.routeId, lineKey:c.lineKey,
         line:c.line, agency:c.agency, typeLabel:c.typeLabel, headsign:c.headsign,
         fromStop:c.from, toStop:c.to, departure:c.dep, arrival:c.arr,
+        shapeId:c.shapeId||'', shapeDistFrom:c.shapeDistFrom, shapeDistTo:c.shapeDistTo,
         walkBefore:n.walkBefore||null,inSeatTransfer:!!n.inSeatTransfer,approximate:c.approximate,segments:1 });
     }
   }
@@ -509,6 +535,18 @@ function buildRides(node) {
 }
 function resultFromLabel(label, network, iterations, elapsed, targetCount, bufferSeconds, startSeconds, endSeconds, walkEdges, destinationStops) {
   const rides=buildRides(label.node);
+  for (const ride of rides) {
+    const points = network.shapes?.get(ride.shapeId) || [];
+    let chosen = points;
+    if (points.length > 1 && Number.isFinite(ride.shapeDistFrom) && Number.isFinite(ride.shapeDistTo)) {
+      const low = Math.min(ride.shapeDistFrom, ride.shapeDistTo), high = Math.max(ride.shapeDistFrom, ride.shapeDistTo);
+      const segment = points.filter(p=>Number.isFinite(p.dist) && p.dist>=low && p.dist<=high);
+      if (segment.length >= 2) chosen = segment;
+    }
+    if (chosen.length > 320) chosen = chosen.filter((_,i)=>i===0 || i===chosen.length-1 || i%Math.ceil(chosen.length/320)===0);
+    ride.shapePoints = chosen.map(p=>[p.lat,p.lon]);
+    if (ride.shapeDistFrom > ride.shapeDistTo && ride.shapePoints.length > 1) ride.shapePoints.reverse();
+  }
   const covered=new Set();
   for (const r of rides) covered.add(r.lineKey);
   const route={
