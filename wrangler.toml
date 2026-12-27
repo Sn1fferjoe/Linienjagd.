@@ -1,5 +1,5 @@
 name = "linienjagd-api"
-main = "worker/cloudflare-worker.js"
+main = "cloudflare-worker.js"
 compatibility_date = "2026-12-26"
 workers_dev = true
 
