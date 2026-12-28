@@ -564,6 +564,25 @@ function resultFromLabel(label, network, iterations, elapsed, targetCount, buffe
 function validateRoute(route, net, bufferSeconds, startSeconds, endSeconds, walkEdges, destinationStops) {
   const errors=[], warnings=[];
   if(!route.rides.length)errors.push('Es wurden keine Fahrten rekonstruiert.');
+    const requiredTrips = new Set(
+    route.rides.map(r => `${r.trip}\0${r.lineKey}`)
+  );
+  const tripEdgesByKey = new Map();
+
+  for (const connection of net.connections) {
+    const key = `${connection.trip}\0${connection.lineKey}`;
+    if (!requiredTrips.has(key)) continue;
+
+    let edges = tripEdgesByKey.get(key);
+    if (!edges) tripEdgesByKey.set(key, edges = []);
+    edges.push(connection);
+  }
+
+  for (const edges of tripEdgesByKey.values()) {
+    edges.sort((a, b) => a.sequenceFrom - b.sequenceFrom);
+  }
+
+  const lineKeys = new Set(net.lines.map(line => line.key));
   if(destinationStops?.size&&!destinationStops.has(route.endStopIndex))errors.push('Die Route endet nicht an der ausgewählten Zielhaltestelle.');
   for (let i=0;i<route.rides.length;i++) {
     const r=route.rides[i];
