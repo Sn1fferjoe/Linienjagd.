@@ -9,7 +9,7 @@
     winnipeg: { id: 'winnipeg-static', name: 'Winnipeg Transit', url: WINNIPEG_URL, timezone: 'America/Winnipeg', rt: '' },
     vbb: { id: 'vbb-static', name: 'VBB Berlin-Brandenburg', url: VBB_URL, timezone: 'Europe/Berlin', rt: 'https://production.gtfsrt.vbb.de/data' }
   };
-  const COLORS = ['#54d9ed', '#9a83ff', '#ffb86b', '#43d5ad', '#ed82b2', '#77a7ff', '#c4d86a'];
+  const COLORS = ['#ffd400', '#ffffff'];
   const LOCAL_PROXY = ['localhost', '127.0.0.1'].includes(location.hostname);
   let worker = null, activeBlob = null, activeFeedId = null, networkData = null;
   let currentResult = null, excluded = new Set(), sourceInfo = null, searchActive = false;
@@ -263,7 +263,7 @@
     const pct = Math.round(100 * result.coverage / Math.max(1, result.targetCount));
     setProgress('search', pct, `${partial ? 'Zwischenstand' : 'Suche beendet'} · ${result.iterations} Durchläufe · ${Number(result.scannedConnections).toLocaleString('de-DE')} Verbindungen geprüft · ${result.elapsedMs} ms`);
     $('resultBadge').textContent = result.complete ? 'ALL LINES' : `${result.coverage}/${result.targetCount} LINIEN`;
-    $('resultBadge').style.color = result.complete ? '#8fe5cd' : '#ffc28b';
+    $('resultBadge').style.color = result.complete ? '#ffffff' : '#ffd400';
     setStatus('searchStatus', (result.complete ? 'Alle ausgewählten Linien wurden abgedeckt. ' : `Abdeckung: ${result.coverage} von ${result.targetCount} Linien. `) + (partial ? 'Suche läuft weiter …' : 'Suche beendet. Optimalität ist nicht bewiesen.'), result.complete ? 'success' : '');
     const stats = $('stats'); stats.replaceChildren();
     [['Abdeckung', `${result.coverage}/${result.targetCount}`], ['Fahrten', result.rides.length], ['Umstiege', result.transfers], ['Fußweg', (result.walkingMeters / 1000).toFixed(2) + ' km'], ['Wartezeit', fmtDuration(result.waitingSeconds)], ['Tourende', fmtTime(result.endTime)], ['Endhaltestelle', networkData.stops[result.endStopIndex]?.name || '–'], ['Dauer', fmtDuration(result.durationSeconds)], ['Rechenzeit', (result.elapsedMs / 1000).toFixed(1) + ' s']].forEach(([label, value]) => {

@@ -41,7 +41,7 @@
     if (host === 'localhost' || host === '127.0.0.1') {
       return '/api/feed/catalog/' + encodeURIComponent(id);
     }
-    const configured = String(localStorage.getItem('lj3-proxy-base') || '').trim().replace(/\/+$/, '');
+    const configured = String(localStorage.getItem('lj3-proxy-base') || window.LJ_PROXY || '').trim().replace(/\/+$/, '');
     if (configured) return configured + '/feed/catalog/' + encodeURIComponent(id);
     // The direct URL is retained as a fallback, but the browser may reject it via CORS.
     return originalUrl;

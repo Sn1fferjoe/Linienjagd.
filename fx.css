@@ -1,0 +1,35 @@
+:root{--bg:#000;--ink:#fff;--muted:#a8a8a8;--cyan:#ffd400;--line:#333;--a:#ffd400}
+body{background:#000}
+.sidebar,.topbar,.eyebrow,.section-tag,.footer span+span,.metric-icon,.metric-card small,.metric-card:after{display:none}
+.app-shell{display:block;max-width:none}.main{padding:0 4vw 6vh}
+.stage{height:280vh}.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.mark{position:absolute;z-index:3;top:calc(20px + env(safe-area-inset-top));right:4vw;color:#fff;font-weight:700}
+.shout{position:absolute;z-index:1;top:8svh;left:3vw;margin:0;font:400 clamp(112px,25vw,380px)/.86 Anton,Impact,sans-serif;text-transform:uppercase;color:#fff;will-change:transform}
+#bus3d{position:absolute;inset:0;z-index:2;width:100%;height:100%;pointer-events:none}
+.fallback{position:absolute;z-index:2;right:8vw;top:42%;font-size:30vw;filter:grayscale(1)}.has3d .fallback{display:none}
+.lead{position:absolute;z-index:3;left:4vw;bottom:calc(6svh + env(safe-area-inset-bottom));max-width:270px;font-size:14px}
+.glass,.panel,.metric-card{background:#000;border:0;border-top:1px solid #fff;border-radius:0;box-shadow:none;backdrop-filter:none}
+.panel{padding:20px 0;margin-bottom:16vh}.section-heading h2{font:400 26px Anton,Impact,sans-serif}
+#data{margin-left:24%}#planner{margin-right:20%}#linePanel{margin-left:36%}#resultPanel{margin-left:12%}
+.visual-grid{grid-template-columns:minmax(0,1.9fr) minmax(0,.8fr);margin-left:6%}
+.metric-grid{display:none;margin:0 0 10vh 36%}.metric-grid.on{display:grid}.metric-card:hover{transform:none;box-shadow:none}
+.form-grid input,.form-grid select,.filter-label input,body #ljCityBox :is(input,button){background:#000;color:#fff;border:1px solid #555;border-radius:0;box-shadow:none}
+.form-grid input:focus,.form-grid select:focus,.filter-label input:focus,body #ljCityBox input:focus{border-color:var(--a);box-shadow:none}
+body #ljCityBox{background:none;border:0;padding:0;box-shadow:none}
+select option{background:#000}.form-grid label,.filter-label,.hint,.advanced-note,.advanced-note summary,.status-line,.map-caption,.switch-label,.text-button{color:var(--muted)}
+.status-line,.validation-box,.stat,.timeline-card,.route-list li,.data-meta .meta-item{background:#000;border-color:#333;border-radius:0;color:#ddd}
+.status-line.success,.validation-box{border-color:#fff}.status-line.error,.validation-box.invalid{border-color:var(--a);color:var(--a)}
+.route-list .time,.timeline-time{color:var(--a)}.timeline-dot{background:var(--a);border-color:#000;box-shadow:none}.timeline-rail:before,.progress-track i{background:var(--a);box-shadow:none}
+.timeline-transfer{background:#000;border-color:#555;color:#ddd}
+.line-chip,.mode-row label,.result-badge{background:#000;border-color:#555;border-radius:0;color:#fff}
+.mode-row label:has(input:checked){background:#fff;color:#000}.mode-row input{accent-color:#000}
+.switch-label input:checked+.switch{background:#000;border-color:var(--a)}.switch-label input:checked+.switch:after{background:var(--a);box-shadow:none}
+.button.primary,.button.secondary,.button.danger,.upload-button{border-radius:0;box-shadow:none;border:1px solid #fff;background:#000;color:#fff}
+.button.primary{border-color:var(--a);background:var(--a);color:#000}
+.button,.upload-button{position:relative;translate:var(--tx,0) var(--ty,0);transition:translate .2s ease-out,transform .12s}
+.button:not(:disabled):hover,.upload-button:hover{transform:none;filter:none;background-image:radial-gradient(70px circle at var(--mx) var(--my),#ffffff70,transparent)}
+.button:not(:disabled):active{transform:scale(.96)}
+.button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--a);outline-offset:3px}
+.leaflet-tile-pane{filter:grayscale(1) invert(1) contrast(.9)}
+@media(max-width:720px){.main{padding:0 16px 40px}.shout{top:11svh}#data,#linePanel{margin-left:28px}#planner{margin-right:28px}#resultPanel,.visual-grid,.metric-grid{margin-left:14px}.visual-grid{grid-template-columns:1fr}.panel{margin-bottom:10vh}}
+@media(prefers-reduced-motion:reduce){.stage{height:100svh}.button,.upload-button{translate:none}}

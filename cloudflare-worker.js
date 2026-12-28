@@ -85,7 +85,9 @@ export default {
       if (!upstream.ok) return json({ ok: false, error: route.name + ' returned HTTP ' + upstream.status }, 502);
 
       const headers = new Headers(corsHeaders());
-      headers.set('Content-Type', upstream.headers.get('Content-Type') || route.contentType);
+      headers.set('Content-Type', route.contentType);
+      headers.set('X-Content-Type-Options', 'nosniff');
+      headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
       headers.set('Cache-Control', route.browserTtl > 0 ? 'public, max-age=' + route.browserTtl : 'no-store');
       headers.set('X-LJ-Proxy', 'linienjagd-3.1');
       for (const name of ['ETag', 'Last-Modified', 'Content-Length']) {
@@ -94,7 +96,7 @@ export default {
       }
       return new Response(request.method === 'HEAD' ? null : upstream.body, { status: 200, headers });
     } catch (error) {
-      return json({ ok: false, error: 'Upstream request failed', detail: String(error?.message || error) }, 502);
+      return json({ ok: false, error: 'Upstream request failed' }, 502);
     }
   }
 };
