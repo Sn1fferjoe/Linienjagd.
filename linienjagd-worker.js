@@ -589,7 +589,9 @@ function validateRoute(route, net, bufferSeconds, startSeconds, endSeconds, walk
     if (!Number.isFinite(r.departure)||!Number.isFinite(r.arrival)||r.arrival<r.departure) errors.push('Ungültige Zeitangabe in Fahrt '+(i+1)+'.');
     if (r.departure<startSeconds||r.arrival>endSeconds) errors.push('Fahrt '+(i+1)+' liegt außerhalb des gewählten Zeitfensters.');
     if (!net.stops[r.fromStop]||!net.stops[r.toStop]) errors.push('Unbekannte Haltestelle in Fahrt '+(i+1)+'.');
-    if (!net.lines.some(l=>l.key===r.lineKey)) errors.push('Linie '+r.line+' gehört nicht zum aktiven Datensatz.');
+    
+if (!lineKeys.has(r.lineKey)) errors.push('Linie '+r.line+' gehört nicht zum aktiven Datensatz.');
+
     const tripEdges=net.connections.filter(c=>c.trip===r.trip&&c.lineKey===r.lineKey).sort((a,b)=>a.sequenceFrom-b.sequenceFrom);
     let firstIndex=tripEdges.findIndex(c=>c.from===r.fromStop&&Math.abs(c.dep-r.departure)<1.01), currentStop=r.fromStop, lastEdge=null;
     if(firstIndex<0) errors.push('Fahrt '+(i+1)+' ist im GTFS-Verbindungsgraphen nicht auffindbar.');
