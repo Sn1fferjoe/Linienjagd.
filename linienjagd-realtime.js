@@ -365,8 +365,8 @@
   }
 
   function countryCodeFromTitle(title) {
-    const match = String(title).match(/,\s*([A-Z]{2})\s*·/);
-    return match ? match[1] : '';
+    const code = String(title).split('·')[0].split(',').pop().trim().toUpperCase();
+    return /^[A-Z]{2}$/.test(code) ? code : '';
   }
 
   function matchCatalogRow(row, place) {
@@ -378,10 +378,10 @@
     const titleCountry = countryCodeFromTitle(title);
     if (place.countryCode && titleCountry && titleCountry !== place.countryCode) return null;
 
-    const direct = cityName.length >= 3 && normalizedTitle.includes(cityName);
+    const direct = cityName.length >= 3 && normalize(title.split('·')[0]).includes(cityName);
     const region = state.length >= 3 && normalizedTitle.includes(state);
     const district = county.length >= 3 && normalizedTitle.includes(county);
-    let score = direct ? 220 : region ? 130 : district ? 105 : 0;
+    let score = direct ? 220 : region ? 130 : district ? 105 : cityName.length >= 3 && normalizedTitle.includes(cityName) ? 60 : 0;
     if (!score) return null;
     if (place.countryCode && titleCountry === place.countryCode) score += 25;
     return { row, score, reason: direct ? 'Direkter Ortstreffer' : region ? 'Passender Datensatz für die Region ' + place.state : 'Passender Datensatz für den Landkreis ' + place.county };
@@ -403,7 +403,7 @@
   }
 
   function getWorkerBase() {
-    return String(localStorage.getItem('lj3-proxy-base') || $('proxyBase')?.value || '').trim().replace(/\/+$/, '');
+    return String(localStorage.getItem('lj3-proxy-base') || $('proxyBase')?.value || window.LJ_PROXY || '').trim().replace(/\/+$/, '');
   }
 
   function makeFeedUrl(row) {
