@@ -206,7 +206,7 @@
   }
   function renderLines() {
     const target = $('lineChips'); target.replaceChildren();
-    if (!networkData?.lines?.length) { target.textContent = 'Noch keine Linien geladen.'; $('lineCountTag').textContent = '0 LINIEN'; return; }
+    if (!networkData?.lines?.length) { target.textContent = 'Noch keine Linien geladen.'; $('lineCountTag').textContent = '0 Linien'; return; }
     const filter = $('lineFilter').value.trim().toLocaleLowerCase();
     const shown = networkData.lines.filter(line => getModes().includes(line.mode) && (line.label + ' ' + line.agency).toLocaleLowerCase().includes(filter));
     for (const line of shown) {
@@ -216,7 +216,7 @@
       btn.addEventListener('click', () => { if (excluded.has(line.key)) excluded.delete(line.key); else excluded.add(line.key); renderLines(); }); target.append(btn);
     }
     const note = document.createElement('span'); note.className = 'hint'; note.textContent = `${shown.length} von ${networkData.lines.length} Linien · ${excluded.size} ausgeschlossen`; target.append(note);
-    $('lineCountTag').textContent = networkData.lines.length + ' LINIEN';
+    $('lineCountTag').textContent = networkData.lines.length + ' Linien';
   }
   function searchOptions(rt) {
     return {
@@ -262,7 +262,7 @@
     $('resultPanel').classList.remove('hidden'); $('visuals').classList.remove('hidden');
     const pct = Math.round(100 * result.coverage / Math.max(1, result.targetCount));
     setProgress('search', pct, `${partial ? 'Zwischenstand' : 'Suche beendet'} · ${result.iterations} Durchläufe · ${Number(result.scannedConnections).toLocaleString('de-DE')} Verbindungen geprüft · ${result.elapsedMs} ms`);
-    $('resultBadge').textContent = result.complete ? 'ALL LINES' : `${result.coverage}/${result.targetCount} LINIEN`;
+    $('resultBadge').textContent = result.complete ? 'Alle Linien' : `${result.coverage}/${result.targetCount} Linien`;
     $('resultBadge').style.color = result.complete ? '#ffffff' : '#ffd400';
     setStatus('searchStatus', (result.complete ? 'Alle ausgewählten Linien wurden abgedeckt. ' : `Abdeckung: ${result.coverage} von ${result.targetCount} Linien. `) + (partial ? 'Suche läuft weiter …' : 'Suche beendet. Optimalität ist nicht bewiesen.'), result.complete ? 'success' : '');
     const stats = $('stats'); stats.replaceChildren();

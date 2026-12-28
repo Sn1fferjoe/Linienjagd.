@@ -250,7 +250,6 @@
     const dataPanel = $('data');
     const grid = dataPanel?.querySelector('.feed-grid');
     if (!grid || $('ljCityBox')) return;
-    addStyles();
 
     const box = document.createElement('section');
     box.id = 'ljCityBox';
