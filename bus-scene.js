@@ -109,8 +109,17 @@ export async function initBusScene({ canvas, stage, title }) {
     box(glass, [.42, 1.15, .025], [1.17, 2.02, z * 1.025], [0, 0, 0], [0, -.4, z > 0 ? .8 : -.8]);
     box(yellowDark, [.035, 1.75, .07], [.92, 1.56, z * 1.02], [0, 0, 0], [0, .15, 0]);
   }
-  // Lower side trim, front lamps and indicators.
+  // Refined yellow LED signature: thin emissive strips, not oversized neon tubes.
+  const neon = new THREE.MeshStandardMaterial({
+    color: 0xffd400, emissive: 0xffd400, emissiveIntensity: 2.4,
+    metalness: .22, roughness: .24, toneMapped: false
+  });
+  // Lower side trim and controlled underbody light lines on both sides.
   box(black, [7.7, .075, 2.47], [0, .84, 0], [0, 0, 0], [0, -.3, 0]);
+  box(neon, [6.65, .018, .026], [-.08, .93, 1.255], [0, 0, 0], [-.24, -.16, .48]);
+  box(neon, [6.65, .018, .026], [-.08, .93, -1.255], [0, 0, 0], [-.24, -.16, -.48]);
+  // A slim daytime-running-light bar across the front bumper.
+  box(neon, [.022, .022, 1.58], [4.125, .68, 0], [0, 0, 0], [.58, -.16, 0]);
   for (const z of [-.94, .94]) {
     box(lamp, [.06, .22, .42], [4.05, .95, z], [0, 0, 0], [.6, -.05, z > 0 ? .3 : -.3]);
     box(yellowDark, [.065, .1, .28], [4.055, .69, z], [0, 0, 0], [.75, -.15, 0]);

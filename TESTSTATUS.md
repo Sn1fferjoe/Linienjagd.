@@ -27,3 +27,12 @@ Der Katalog-Harness verwendet einen künstlichen Datensatz und einen simulierten
 ## Bekannte frühere Benchmark-Notiz
 
 Das Repository enthält einen Benchmarkbericht vom 25.12.2026 für einen sehr kleinen künstlichen Fahrplan (4 Haltestellen, 3 Buslinien). Dort wurden als Median 22 ms Import und 68 ms Suche notiert. Diese Werte stammen nicht aus diesem Redesign-Lauf und sind kein Vorher-/Nachher-Vergleich für echte Städte.
+
+
+## Zusätzliche Prüfungen der Glass-/Neon-Überarbeitung
+
+- CSS mit `tinycss2` geparst: keine Syntaxfehler.
+- CSS-Schriftgrößen geprüft: ausschließlich `--type-meta`, `--type-body` und `--type-display` werden verwendet (drei Stufen).
+- HTML geprüft: 74 eindeutige IDs, keine Duplikate.
+- `node --check` für `city-search.js`, `bus-loader.js` und aktualisierte `bus-scene.js`: bestanden.
+- Chromium-Layoutprüfung erneut versucht; lokale HTTP- und `file://`-Navigation werden in dieser Umgebung mit `ERR_BLOCKED_BY_ADMINISTRATOR` unterbunden. Daher sind auch für die neue Glass-/Neon-Fassung keine echten Browser-Screenshots oder visuellen Überlappungsmessungen verfügbar.

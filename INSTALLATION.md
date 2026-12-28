@@ -40,6 +40,14 @@ Es ist kein Render-Dienst, kein API-Schlüssel und kein kostenpflichtiger Anbiet
 
 Der GitHub-Connector dieser Sitzung hat Lesezugriff erlaubt, Schreibversuche aber mit HTTP 403 abgewiesen. Deshalb enthält das Paket die fertigen Dateien; es wurde kein Commit im Repository erstellt.
 
+## Aktualisierte Designrichtlinien
+
+- Die Oberfläche verwendet ein festes 12-Spalten-Raster auf Desktop und Tablet; auf schmalen Displays wird es in eine lineare mobile Spalte überführt.
+- Typografie ist auf genau drei Stufen begrenzt: Metadaten (12 px), Fließtext (16 px) und Display-Titel (responsiv skaliert). Alle CSS-Schriftgrößen referenzieren ausschließlich diese drei Tokens.
+- Die Grundfarben bleiben Schwarz, Weiß und Gelb `#ffd400`. Neon ist auf warme gelbe Lichtkanten und dezente Reflexe begrenzt.
+- Planner, Ergebnisfelder, Vorschläge und erweiterte Einstellungen nutzen transparente Glasflächen mit `backdrop-filter`, feinen weißen Kanten und inneren Lichtreflexen. Es werden keine externen Fonts geladen.
+- Der 3D-Bus erhält zusätzliche schmale gelbe LED-Lichtleisten. Die 3D-Szene bleibt weiterhin verzögert geladen und wird bei reduzierter Bewegung, Datensparmodus oder erkannter schwacher Hardware ausgelassen.
+
 ## Technische Hinweise
 
 - `feeds.json` wird von `city-search.js` erst nach einer mindestens zwei Zeichen langen Stadtsuche angefordert. Der anschließende Aufruf aus dem unveränderten `app.js` wird aus dem bereits geladenen Speicherinhalt beantwortet.
