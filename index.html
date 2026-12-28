@@ -2,49 +2,197 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https:; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://tile.openstreetmap.org https://*.tile.openstreetmap.org; connect-src 'self' https://linienjagd-feed-proxy.timfreund1003.workers.dev https://tile.openstreetmap.org https://*.tile.openstreetmap.org; worker-src 'self' blob:; base-uri 'self'; form-action 'self'; object-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
-  <meta name="description" content="Alle Buslinien einer Stadt an einem Tag: Route planen, auf der Karte ansehen und als Fahrplan mitnehmen.">
-  <title>Linienjagd – alle Buslinien an einem Tag</title>
-  <meta property="og:title" content="Linienjagd">
-  <meta property="og:description" content="Alle Buslinien einer Stadt an einem Tag.">
-  <meta property="og:url" content="https://sn1fferjoe.github.io/Linienjagd./">
+  <meta name="description" content="Alle Buslinien einer Stadt an einem Tag. Stadt wählen, Start festlegen, Route berechnen.">
+  <title>Linienjagd · Alle Linien. Ein Tag.</title>
   <link rel="icon" type="image/svg+xml" href="./logo.svg">
-  <link rel="preconnect" href="https://tile.openstreetmap.org">
   <link rel="stylesheet" href="./leaflet.css">
   <link rel="stylesheet" href="./app.css">
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=DM+Sans:wght@400;500;700&display=swap">
   <script defer src="./leaflet.js"></script>
   <script defer src="./linienjagd-realtime.js"></script>
   <script src="./config.js"></script>
   <script defer src="./city-search.js"></script>
   <script defer src="./app.js"></script>
-  <script defer src="./fx.js"></script>
+  <script defer src="./bus-loader.js"></script>
 </head>
 <body>
-<header class="bar"><a class="brand" href="#overview"><img src="./logo.svg" alt="" width="28" height="28">Linienjagd</a><nav><a href="#data">Netz</a><a href="#planner">Tour</a><a href="#linePanel">Linien</a></nav></header>
-<section class="stage" id="overview"><div class="pin">
-    <h1 class="shout">Jede<br>Linie.</h1>
-    <canvas id="bus3d" role="img" aria-label="Bus in 3D, der beim Scrollen in seine Teile zerfällt"></canvas>
-    <span class="fallback" aria-hidden="true">🚌</span>
-    <div class="lead"><p>Alle Buslinien einer Stadt an einem Tag. Linienjagd plant die Tour.</p><a class="button primary large" href="#data">Stadt wählen</a></div>
-  </div></section>
-<main>
-<section class="step" id="data"><header><span class="num">1</span><h2>Netz wählen</h2><p>Gib eine Stadt ein oder lade eine GTFS-ZIP-Datei hoch.</p></header><div class="body"><div class="form-grid feed-grid"><label>Verkehrsnetz<select id="feedChoice"><option value="winnipeg">Winnipeg Transit</option><option value="vbb">VBB Berlin-Brandenburg</option><option value="custom">Eigene GTFS-URL</option></select></label>
-<label id="customFeedWrap" class="hidden">Adresse der GTFS-ZIP-Datei<input id="customFeedUrl" type="url" placeholder="https://example.org/feed.zip"></label></div>
-<div class="button-row"><button class="button primary" id="fetchFeed">Fahrplan laden</button><label class="upload-button">ZIP vom Gerät wählen<input id="file" type="file" accept=".zip,application/zip"></label></div>
-<div class="status-line" id="feedStatus" role="status">Noch kein Fahrplan geladen.</div><div class="progress-wrap hidden" id="loadWrap"><div class="progress-track"><i id="loadBar"></i></div><div class="progress-caption" id="loadText"></div></div><div class="data-meta" id="feedMeta"></div><dl class="metric-grid"><div><dt>Linien</dt><dd id="metricLines">--</dd><small id="metricLinesHint"></small></div><div><dt>Haltestellen</dt><dd id="metricStops">--</dd></div><div><dt>Verbindungen</dt><dd id="metricConnections">--</dd></div><div><dt>Ladezeit</dt><dd id="metricImport">--</dd><small id="metricImportHint"></small></div></dl>
-<details><summary>Einstellungen und Quellen</summary>
-<label class="check"><input id="autoUpdate" type="checkbox" checked> Automatisch aktualisieren (höchstens alle 12 Stunden)</label>
-<label>Eigene Proxy-Adresse<input id="proxyBase" type="url" placeholder="https://name.konto.workers.dev"></label>
-<div class="button-row"><button class="button" id="saveProxy">Speichern und testen</button><button class="button" id="clearCache">Gespeicherte Daten löschen</button></div>
-<p>Fahrpläne stammen von den Verkehrsbetrieben und dem öffentlichen GTFS-Katalog. Eigene Adressen müssen Zugriffe von Webseiten erlauben, sonst lade die ZIP-Datei hoch.</p></details></div></section>
-<section class="step" id="planner"><header><span class="num">2</span><h2>Tour planen</h2><p>Wo und wann startest du?</p></header><div class="body"><div class="mode-row" id="modes"><label><input type="checkbox" value="bus" checked><span>Bus</span></label><label><input type="checkbox" value="tram"><span>Tram</span></label><label><input type="checkbox" value="metro"><span>U-/Stadtbahn</span></label><label><input type="checkbox" value="train"><span>Zug</span></label><label><input type="checkbox" value="ferry"><span>Fähre</span></label><label><input type="checkbox" value="other"><span>Sonstiges</span></label></div><div class="form-grid"><label>Start<input id="start" list="stopNames" placeholder="Erst Fahrplan laden" autocomplete="off"></label><label>Ziel (optional)<input id="destination" list="stopNames" placeholder="Beliebig" autocomplete="off"></label><datalist id="stopNames"></datalist><label>Tag<input id="date" type="date"></label><div class="pair"><label>Von<input id="t0" value="06:00" inputmode="numeric"></label><label>Bis<input id="t1" value="23:59" inputmode="numeric"></label></div></div><details><summary>Feineinstellungen</summary><div class="form-grid"><label>Umsteigezeit (Min.)<input id="buf" type="number" value="3" min="0" max="120" step="1"></label><label>Gehtempo (km/h)<input id="spd" type="number" value="4" min="1" max="8" step="0.5"></label><label>Längster Fußweg (m)<input id="walk" type="number" value="400" min="0" max="3000" step="25"></label><label>Suchzeit (Sek.)<input id="sec" type="number" value="60" min="5" max="300" step="5"></label><label>Suchbreite<input id="beam" type="number" value="6" min="4" max="30" step="1"></label></div></details><p class="hint">Nach Mitternacht einfach weiterzählen: 25:10 ist 1:10 Uhr. Die Route ist sehr gut, aber nicht garantiert die beste.</p><div class="button-row"><button class="button primary" id="go" disabled>Route berechnen</button><button class="button" id="stop" disabled>Abbrechen</button></div><div class="status-line" id="searchStatus" role="status">Lade zuerst einen Fahrplan.</div><div class="progress-wrap hidden" id="searchWrap"><div class="progress-track"><i id="searchBar"></i></div><div class="progress-caption" id="searchText"></div></div></div></section>
-<section class="step" id="linePanel"><header><h2>Linien</h2><p>Tippe auf eine Linie, um sie auszulassen.<br><span id="lineCountTag">0 Linien</span></p></header><div class="body"><label>Linie suchen<input id="lineFilter" type="search" placeholder="Nummer oder Betreiber"></label><div id="lineChips" class="line-chips"><span class="hint">Nach dem Laden erscheinen hier alle Linien.</span></div></div></section>
-<section class="step hidden" id="resultPanel"><header><span class="num">3</span><h2>Deine Route</h2><p>Alle Fahrten und Umstiege.</p></header><div class="body"><span class="result-badge" id="resultBadge"></span><div id="stats" class="result-stats"></div><div id="validation" class="validation-box"></div><div class="button-row"><button class="button primary" id="copy" disabled>Plan kopieren</button><button class="button" id="export" disabled>Als JSON speichern</button></div><details id="missingWrap"><summary>Fehlende Linien</summary><div id="missing"></div></details><ol id="route" class="route-list"></ol></div></section>
-<section class="step hidden" id="visuals"><header><h2>Karte</h2><p>Deine Tour im Überblick.</p></header><div class="body"><div id="map" role="application" aria-label="Karte der Route"></div><p class="hint" id="mapCaption">Die Linien verbinden Ein- und Ausstieg schematisch.</p><h3>Fahrplan</h3><div id="timeline" class="timeline"></div></div></section>
-</main>
-<footer><span id="connectionLabel">Bereit für GTFS</span><button id="refreshPage">Neu laden</button></footer>
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="Linienjagd Startseite">
+      <span class="brand-mark" aria-hidden="true">L</span><span>LINIEN<span class="brand-accent">JAGD</span></span>
+    </a>
+    <span class="topbar-meta">CITY TRANSIT / ROUTE COVERAGE</span>
+    <a class="topbar-link" href="#advanced">OPTIONEN <span aria-hidden="true">↘</span></a>
+  </header>
+
+  <main>
+    <section class="hero" id="overview" aria-labelledby="heroTitle">
+      <div class="hero-copy">
+        <p class="eyebrow">01 / ROUTENPLANER</p>
+        <h1 id="heroTitle">ALLE LINIEN.</h1>
+        <p class="hero-description">Ein Tag. Eine Stadt. Eine durchgehende Tour.</p>
+      </div>
+
+      <div class="bus-stage" id="busStage" aria-hidden="true">
+        <canvas id="bus3d"></canvas>
+        <svg class="bus-fallback" id="busFallback" viewBox="0 0 820 330" role="presentation">
+          <defs>
+            <linearGradient id="busPaint" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe766"/><stop offset="1" stop-color="#d9ad00"/></linearGradient>
+            <linearGradient id="busGlass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#30363a"/><stop offset=".55" stop-color="#080a0c"/><stop offset="1" stop-color="#4b5358"/></linearGradient>
+          </defs>
+          <ellipse cx="421" cy="298" rx="382" ry="22" fill="#777" opacity=".24"/>
+          <path d="M64 230V97q0-35 35-43l520-18q50-2 72 35l64 104q12 20 12 44v19q0 18-18 18H84q-20 0-20-26Z" fill="url(#busPaint)" stroke="#fff" stroke-width="5"/>
+          <path d="M108 64 608 47q38-2 55 27l40 73H92V91q0-22 16-27Z" fill="url(#busGlass)" stroke="#171a1c" stroke-width="6"/>
+          <path d="M705 154h35l26 48v29h-52Z" fill="url(#busGlass)" stroke="#171a1c" stroke-width="5"/>
+          <path d="M118 68v75m111-79v79m111-82v82m111-86v86m111-90v90" stroke="#d5d9da" stroke-width="5" opacity=".42"/>
+          <path d="M91 154h614v79H89Z" fill="url(#busPaint)"/>
+          <path d="M467 154v79m86-79v79m83-79v79" stroke="#111" stroke-width="5" opacity=".85"/>
+          <path d="M473 162h70v57h-70zm84 0h72v57h-72z" fill="url(#busGlass)"/>
+          <rect x="98" y="164" width="16" height="38" rx="4" fill="#161a1d"/><rect x="688" y="170" width="43" height="24" rx="5" fill="#fff4b2"/>
+          <rect x="720" y="209" width="20" height="8" rx="3" fill="#ffdd24"/>
+          <g fill="#08090a" stroke="#777" stroke-width="5"><circle cx="218" cy="246" r="45"/><circle cx="640" cy="246" r="45"/></g>
+          <g fill="#a7adb0" stroke="#34383a" stroke-width="5"><circle cx="218" cy="246" r="21"/><circle cx="640" cy="246" r="21"/></g>
+          <g fill="#363b3e"><circle cx="218" cy="246" r="7"/><circle cx="640" cy="246" r="7"/></g>
+          <path d="M83 225h660" stroke="#151719" stroke-width="7"/>
+          <rect x="610" y="59" width="94" height="27" rx="3" fill="#111"/><path d="M618 78h78" stroke="#ffd400" stroke-width="3"/>
+        </svg>
+      </div>
+
+      <div class="planner" id="planner">
+        <div id="data">
+        <div class="planner-label"><span>01</span> STADT</div>
+        <div class="field-wrap city-field-wrap">
+          <label class="sr-only" for="ljCitySearch">Stadt eingeben</label>
+          <div class="field-shell">
+            <input id="ljCitySearch" type="search" autocomplete="off" spellcheck="false" placeholder="Stadt eingeben …" aria-label="Stadt eingeben" aria-controls="ljCityResults" aria-expanded="false">
+            <span class="field-icon" aria-hidden="true">⌕</span>
+          </div>
+          <div id="ljCityResults" class="suggestions city-suggestions" role="listbox" aria-label="Städte und Verkehrsnetze"></div>
+          <p id="ljCitySelected" class="field-note" aria-live="polite">Stadt suchen. Der Fahrplan wird automatisch geladen.</p>
+        </div>
+
+        <div class="planner-label start-label"><span>02</span> START</div>
+        <div class="field-wrap start-field-wrap">
+          <label class="sr-only" for="start">Start-Haltestelle wählen</label>
+          <div class="field-shell">
+            <input id="start" type="search" autocomplete="off" spellcheck="false" placeholder="Start-Haltestelle wählen" disabled aria-label="Start-Haltestelle wählen" aria-controls="startOptions" aria-expanded="false">
+            <span class="field-icon" aria-hidden="true">⌕</span>
+          </div>
+          <datalist id="stopNames"></datalist>
+          <div id="startOptions" class="suggestions start-suggestions" role="listbox" aria-label="Passende Starthaltestellen"></div>
+          <p class="field-note">Tippe den Namen und wähle einen Treffer.</p>
+        </div>
+
+        <div class="planner-actions">
+          <button class="button primary" id="go" type="button" disabled>ROUTE BERECHNEN <span aria-hidden="true">→</span></button>
+          <button class="button secondary hidden" id="stop" type="button" disabled>ABBRECHEN</button>
+          <p class="bus-only"><span class="yellow-dot"></span> NUR BUS <span class="quiet-divider">/</span> LOKALE BERECHNUNG</p>
+        </div>
+        <div class="status-stack">
+          <div class="status-line" id="feedStatus" role="status" aria-live="polite">Wähle eine Stadt, um den Fahrplan zu laden.</div>
+          <div class="progress-wrap hidden" id="loadWrap"><div class="progress-track"><i id="loadBar"></i></div><div class="progress-caption" id="loadText"></div></div>
+          <div class="status-line search-status" id="searchStatus" role="status" aria-live="polite">Bereit für deine Route.</div>
+          <div class="progress-wrap hidden" id="searchWrap"><div class="progress-track"><i id="searchBar"></i></div><div class="progress-caption" id="searchText"></div></div>
+        </div>
+        </div>
+      </div>
+
+      <div class="hero-footnote"><span class="yellow-rule"></span><span>WINNIPEG / BERLIN / MEHR STÄDTE</span><span class="hero-index">LJ—01</span></div>
+    </section>
+
+    <section class="results-area" id="resultsArea">
+      <div class="section-marker"><span>03</span><span>ROUTENANALYSE</span></div>
+      <section class="result-section step hidden" id="resultPanel">
+        <header class="section-head"><p class="eyebrow">ERGEBNIS / ABDECKUNG</p><h2>DEINE ROUTE</h2><span class="result-badge" id="resultBadge"></span></header>
+        <div class="result-content">
+          <div id="stats" class="result-stats"></div>
+          <div id="validation" class="validation-box"></div>
+          <div class="button-row result-buttons"><button class="button primary" id="copy" disabled>PLAN KOPIEREN</button><button class="button secondary" id="export" disabled>JSON EXPORT</button></div>
+          <details id="missingWrap" class="quiet-details"><summary>Fehlende Linien</summary><div id="missing"></div></details>
+          <ol id="route" class="route-list"></ol>
+        </div>
+      </section>
+
+      <section class="visuals-section step hidden" id="visuals">
+        <header class="section-head"><p class="eyebrow">GEOGRAPHIE / ÜBERSICHT</p><h2>KARTE & FAHRPLAN</h2><p class="section-note" id="mapCaption">Die Karte zeigt die Haltestellen und die berechnete Route.</p></header>
+        <div class="visual-content">
+          <div id="map" role="application" aria-label="Karte der berechneten Busroute"></div>
+          <h3>FAHRPLAN</h3>
+          <div id="timeline" class="timeline"></div>
+        </div>
+      </section>
+    </section>
+
+    <section class="advanced-area" id="advanced">
+      <div class="section-marker"><span>+</span><span>WEITERE OPTIONEN</span></div>
+      <details class="advanced-details">
+        <summary>Zeiten, Verkehrsmittel und Datenquellen</summary>
+        <div class="advanced-grid">
+          <section class="advanced-block">
+            <p class="eyebrow">ZEITFENSTER</p>
+            <div class="form-grid">
+              <label>Datum<input id="date" type="date"></label>
+              <label>Startzeit<input id="t0" type="text" value="06:00" inputmode="numeric" pattern="[0-9]{1,2}:[0-9]{2}"></label>
+              <label>Späteste Endzeit<input id="t1" type="text" value="23:59" inputmode="numeric" pattern="[0-9]{1,2}:[0-9]{2}"></label>
+              <label>Suchzeit (Sek.)<input id="sec" type="number" value="60" min="5" max="300" step="5"></label>
+            </div>
+            <label class="advanced-inline-label">Ziel-Haltestelle (optional)<input id="destination" type="search" autocomplete="off" placeholder="Beliebige Endhaltestelle"></label>
+            <p class="hint">GTFS-Zeiten nach Mitternacht bleiben erhalten, z. B. 25:10.</p>
+          </section>
+          <section class="advanced-block">
+            <p class="eyebrow">WEITERE VERKEHRSMITTEL</p>
+            <div class="mode-row" id="modes">
+              <label><input type="checkbox" value="bus" checked><span>Bus</span></label>
+              <label><input type="checkbox" value="tram"><span>Tram</span></label>
+              <label><input type="checkbox" value="metro"><span>U-/Stadtbahn</span></label>
+              <label><input type="checkbox" value="train"><span>Zug</span></label>
+              <label><input type="checkbox" value="ferry"><span>Fähre</span></label>
+              <label><input type="checkbox" value="other"><span>Sonstiges</span></label>
+            </div>
+            <div class="form-grid">
+              <label>Umstiegspuffer (Min.)<input id="buf" type="number" value="3" min="0" max="120"></label>
+              <label>Gehgeschwindigkeit (km/h)<input id="spd" type="number" value="4" min="1" max="8" step="0.5"></label>
+              <label>Max. Fußweg (m)<input id="walk" type="number" value="400" min="0" max="3000" step="25"></label>
+              <label>Suchbreite<input id="beam" type="number" value="6" min="4" max="30"></label>
+            </div>
+          </section>
+          <section class="advanced-block full-width">
+            <p class="eyebrow">DATEN & DIAGNOSE</p>
+            <div class="hidden">
+              <select id="feedChoice"><option value="winnipeg">Winnipeg Transit</option><option value="vbb">VBB Berlin-Brandenburg</option><option value="custom">GTFS Katalog</option></select>
+              <div id="customFeedWrap"><input id="customFeedUrl" type="url"></div><button id="fetchFeed" type="button">Fahrplan laden</button>
+              <button id="saveProxy" type="button">Proxy speichern und testen</button>
+              <label><input id="autoUpdate" type="checkbox"> Automatisch aktualisieren</label>
+              <input id="proxyBase" type="url">
+              <input id="file" type="file" accept=".zip,application/zip">
+            </div>
+            <div class="diagnostics-grid">
+              <div><span>HALTESTELLEN</span><b id="metricStops">—</b></div>
+              <div><span>LINIEN</span><b id="metricLines">—</b><small id="metricLinesHint"></small></div>
+              <div><span>VERBINDUNGEN</span><b id="metricConnections">—</b></div>
+              <div><span>IMPORT</span><b id="metricImport">—</b><small id="metricImportHint"></small></div>
+              <div><span>DOWNLOAD</span><b id="metricLoad">—</b></div>
+              <div><span>SUCHE</span><b id="metricSearch">—</b></div>
+            </div>
+            <div id="feedMeta" class="data-meta"></div>
+            <button class="button secondary" id="clearCache" type="button">LOKALEN CACHE LÖSCHEN</button>
+            <p class="hint">Der Fahrplan wird lokal im Browser verarbeitet. Es ist keine kostenpflichtige API erforderlich.</p>
+          </section>
+        </div>
+      </details>
+      <section class="line-control" id="linePanel">
+        <div class="line-control-head"><div><p class="eyebrow">OPTIONAL / FILTER</p><h2>LINIEN AUSLASSEN</h2></div><span id="lineCountTag">0 LINIEN</span></div>
+        <label class="line-search-label" for="lineFilter">Linie suchen<input id="lineFilter" type="search" placeholder="Liniennummer oder Betreiber"></label>
+        <div id="lineChips" class="line-chips"><span class="hint">Linien erscheinen nach dem Fahrplanimport.</span></div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span class="footer-brand">LINIENJAGD / LJ</span>
+    <span id="connectionLabel">BEREIT</span>
+    <button id="refreshPage" type="button">NEU LADEN ↗</button>
+  </footer>
 </body>
 </html>
