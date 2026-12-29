@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0c0e" />
+    <title>Linienjagd · Transit challenge planner</title>
+    <meta
+      name="description"
+      content="Plan a continuous ride across as many transit lines as possible. Compare schedules, stops, walking transfers and map routes."
+    />
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/leaflet.css" />
+    <link rel="stylesheet" href="/app.css" />
+    <script defer src="/leaflet.js"></script>
+    <script type="module" src="/app.mjs"></script>
+  </head>
+  <body>
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+      <symbol id="pin" viewBox="0 0 24 24">
+        <path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z" />
+        <circle cx="12" cy="10" r="2.7" />
+      </symbol>
+      <symbol id="search" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="7.5" />
+        <path d="m16 16 5 5" />
+      </symbol>
+      <symbol id="bus" viewBox="0 0 24 24">
+        <rect x="4" y="3" width="16" height="16" rx="4" />
+        <path d="M4 13h16M4 7h16M7 19v2m10-2v2M8 16h.1m7.9 0h.1" />
+      </symbol>
+      <symbol id="sliders" viewBox="0 0 24 24">
+        <path d="M3 7h3m6 0h9M3 17h9m6 0h3" />
+        <circle cx="9" cy="7" r="3" />
+        <circle cx="15" cy="17" r="3" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7" /></symbol>
+      <symbol id="route" viewBox="0 0 24 24">
+        <circle cx="5" cy="18" r="2.5" />
+        <circle cx="19" cy="6" r="2.5" />
+        <path d="M7.5 18H17a3 3 0 1 0 0-6H7a3 3 0 1 1 0-6h9.5" />
+      </symbol>
+      <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5" /></symbol>
+      <symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5" /></symbol>
+      <symbol id="help" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9.5" />
+        <path d="M9 9a3 3 0 1 1 5 2.2c-1 .8-2 1-2 2.8m0 3h.01" />
+      </symbol>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" /></symbol>
+      <symbol id="fit" viewBox="0 0 24 24">
+        <path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5" />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></symbol>
+      <symbol id="layers" viewBox="0 0 24 24">
+        <path d="m2 7 10-5 10 5-10 5L2 7Zm0 5 10 5 10-5M2 17l10 5 10-5" />
+      </symbol>
+    </svg>
+    <header>
+      <a class="brand" href="/"><img src="/logo.svg" width="36" height="36" alt="" />Linienjagd</a>
+      <nav aria-label="Main">
+        <a href="/" aria-current="page"
+          ><svg><use href="#route" /></svg>Planner</a
+        ><a href="/live"
+          ><svg><use href="#pulse" /></svg>Live tracker</a
+        >
+      </nav>
+      <div class="tools">
+        <button id="import" aria-label="Import GTFS">
+          <svg><use href="#upload" /></svg><span>Import GTFS</span>
+        </button>
+        <button id="helpBtn" aria-label="How it works">
+          <svg><use href="#help" /></svg><span>How it works</span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <div class="maparea">
+        <div id="map" role="region" aria-label="Transit map"></div>
+        <div class="maptools">
+          <button
+            id="layersBtn"
+            title="Switch map contrast"
+            aria-label="Switch map contrast"
+            aria-pressed="false"
+          >
+            <svg><use href="#layers" /></svg>
+          </button>
+          <div>
+            <button id="plus" aria-label="Zoom in">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></svg></button
+            ><button id="minus" aria-label="Zoom out">
+              <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+            </button>
+          </div>
+          <button id="fitBtn" aria-label="Show full route" title="Show full route">
+            <svg><use href="#fit" /></svg>
+          </button>
+        </div>
+        <div id="legend">
+          <svg><use href="#bus" /></svg><span id="mapText">Winnipeg · BLUE line preview</span>
+        </div>
+      </div>
+      <section id="panel" aria-label="Journey planner">
+        <form id="planner">
+          <h1>Plan a challenge</h1>
+          <p class="intro">Ride as many transit lines as you can in one trip.</p>
+          <label for="city">City</label>
+          <div class="field">
+            <svg><use href="#search" /></svg
+            ><input
+              id="city"
+              type="search"
+              value="Winnipeg, Manitoba, Canada"
+              placeholder="Search for a city"
+              autocomplete="off"
+              maxlength="80"
+              spellcheck="false"
+            />
+          </div>
+          <div id="operatorBox" hidden>
+            <label for="operator">Transit network</label
+            ><select id="operator"></select>
+          </div>
+          <label for="from">Starting stop</label>
+          <div class="field">
+            <svg><use href="#pin" /></svg
+            ><input
+              id="from"
+              type="search"
+              value="Unicity Hub"
+              autocomplete="off"
+              placeholder="Stop name or number"
+              maxlength="220"
+            />
+          </div>
+          <div class="split">
+            <label>Travel date<input id="date" type="date" value="2026-12-29" required /></label
+            ><label>Start time<input id="time" type="time" value="06:00" required /></label>
+          </div>
+          <label for="hours">Time available</label>
+          <div class="presets">
+            <button type="button" data-hours="4">4 h</button
+            ><button type="button" data-hours="8">8 h</button
+            ><button type="button" data-hours="12">12 h</button
+            ><button type="button" data-hours="18" aria-pressed="true">18 h</button
+            ><label class="custom"
+              ><input
+                id="hours"
+                type="number"
+                step=".25"
+                min=".25"
+                max="24"
+                inputmode="decimal"
+                placeholder="Other"
+                aria-label="Custom duration in hours"
+            /></label>
+          </div>
+          <button id="settings" type="button" aria-expanded="false" aria-controls="prefs">
+            <svg><use href="#sliders" /></svg>Route preferences<svg><use href="#chevron" /></svg>
+          </button>
+          <div id="prefs" hidden>
+            <fieldset>
+              <legend>Transport modes</legend>
+              <div id="modes"></div>
+            </fieldset>
+            <div class="split">
+              <label
+                >Speed (km/h)<input
+                  id="speed"
+                  type="number"
+                  min="1"
+                  max="10"
+                  step=".1"
+                  value="4"
+                  required /></label
+              ><label
+                >Buffer (min)<input id="buffer" type="number" min="0" max="60" value="3" required
+              /></label>
+            </div>
+            <label
+              >Max walk per transfer (m)<input
+                id="limit"
+                type="number"
+                min="0"
+                max="1500"
+                value="400"
+                required
+            /></label>
+            <label class="check"
+              ><input type="checkbox" id="estimate" />Allow estimated walking links</label
+            >
+            <p>
+              By default, change at the same stop or use agency-listed links. Estimates use straight-line
+              distance × 1.3. Check crossings and barriers.
+            </p>
+            <label for="to">Finish at a specific stop (optional)</label
+            ><input id="to" type="search" autocomplete="off" placeholder="Anywhere" />
+            <label
+              >Search budget<select id="budget">
+                <option value="2000">Quick · 2 seconds</option>
+                <option value="8000" selected>Standard · 8 seconds</option>
+                <option value="30000">Extended · 30 seconds</option>
+              </select></label
+            >
+            <button id="filterBtn" type="button" class="outline">Required and excluded lines</button
+            ><span id="filterSummary"></span>
+            <button type="button" id="refresh">Reload schedule</button>
+          </div>
+          <button id="go" class="primary">
+            Find best route<svg><use href="#arrow" /></svg>
+          </button>
+        </form>
+        <div id="statusRow">
+          <span id="status" role="status">Scheduled service · Winnipeg local time</span
+          ><button id="cancel" hidden>Cancel</button><button id="retry" hidden>Retry</button>
+        </div>
+        <section id="results" hidden>
+          <button id="back">
+            <svg><use href="#arrow" /></svg>Edit journey
+          </button>
+          <h1 id="score" tabindex="-1"></h1>
+          <p id="totals"></p>
+          <label id="alt">Compare journeys<select id="choice"></select></label>
+          <details>
+            <summary>Route coverage and schedule</summary>
+            <div id="report"></div>
+          </details>
+          <p id="warning"></p>
+          <div class="row">
+            <h2>Itinerary</h2>
+            <button id="export">Export JSON</button>
+          </div>
+          <div id="timeline"></div>
+        </section>
+      </section>
+    </main>
+    <div id="list" role="listbox" hidden></div>
+    <dialog id="info" aria-labelledby="infoHeading">
+      <form method="dialog">
+        <button aria-label="Close" class="x">
+          <svg><use href="#close" /></svg>
+        </button>
+        <h2 id="infoHeading">How it works</h2>
+        <p>
+          Choose a network, a starting stop and how long you can travel. Each line counts once after you
+          ride between two distinct stops. A line can be ridden again to reach another one.
+        </p>
+        <p>
+          All times are local to the operator. The search compares possible journeys using scheduled
+          times. It cannot prove the best possible route or guarantee a connection. Check changes with
+          the operator.
+        </p>
+        <p>
+          Service areas can extend beyond a city. One operator feed is used per search. On-demand and
+          frequency-only trips without exact times are excluded.
+        </p>
+        <p>
+          Winnipeg Transit open data · PDDL. Directory based on Mobility Database. Schedule licences vary
+          by provider. Maps © OpenStreetMap contributors.
+        </p>
+        <a href="/live">Winnipeg live departures</a> · <a href="/classic/">Classic planner</a> ·
+        <a href="/THIRD_PARTY_NOTICES.md">Licences</a>
+      </form>
+    </dialog>
+    <dialog id="uploadBox" aria-labelledby="fileHeading">
+      <button class="x" aria-label="Close">
+        <svg><use href="#close" /></svg>
+      </button>
+      <h2 id="fileHeading">Import a schedule</h2>
+      <p>Choose a GTFS ZIP up to 160 MB. The file stays on this device.</p>
+      <input id="file" type="file" accept=".zip,application/zip" aria-label="GTFS ZIP file" />
+    </dialog>
+    <dialog id="filters" aria-labelledby="filterHeading">
+      <button class="x" aria-label="Close">
+        <svg><use href="#close" /></svg>
+      </button>
+      <h2 id="filterHeading">Route filters</h2>
+      <p>Require a line to include it in every result. Excluded lines cannot be ridden.</p>
+      <input id="lineQ" type="search" placeholder="Find a line" aria-label="Find a line" />
+      <div id="lines"></div>
+      <button id="done" class="primary">Done</button>
+    </dialog>
+    <noscript>Turn on JavaScript for local schedule processing.</noscript>
+  </body>
+</html>

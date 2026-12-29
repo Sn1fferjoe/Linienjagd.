@@ -1,0 +1,8 @@
+name = "linienjagd-live"
+main = "dist/worker.mjs"
+compatibility_date = "2026-12-28"
+workers_dev = true
+keep_vars = true
+tags = ["linienjagd", "live", "winnipeg"]
+[build]
+command = "node v3/build.mjs"

@@ -1,11 +1,13 @@
 {
-  "name": "linienjagd-2",
-  "version": "2.0.0",
+  "name": "linienjagd",
+  "version": "3.0.0",
   "private": true,
-  "description": "City-first GTFS discovery and transit line-coverage route planner",
   "scripts": {
-    "check:js": "node --check app.js && node --check city-search.js && node --check linienjagd-worker.js && node --check linienjagd-realtime.js && node --check worker/cloudflare-worker.js && node --check jszip.min.js",
-    "test:backend": "python -m pytest backend/tests -q",
-    "test": "npm run check:js && npm run test:backend"
+    "build": "node v3/build.mjs",
+    "dev": "npm run build && node v3/dev.mjs",
+    "check:js": "node --check app.js && node --check city-search.js && node --check linienjagd-worker.js && node --check linienjagd-realtime.js && node --check cloudflare-worker.js && node --check jszip.min.js && node --check v3/app.mjs && node --check v3/map.mjs && node --check v3/thread.js",
+    "test:backend": "python -m pytest test_catalog_and_validation.py -q",
+    "test:legacy": "python generate_fixture.py && node realtime-test.mjs && node smoke-test.mjs",
+    "test": "npm run check:js && npm run build && node --test test/*.test.mjs && npm run test:legacy"
   }
 }

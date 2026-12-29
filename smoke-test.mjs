@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import { performance } from 'node:perf_hooks';
 import { TextDecoder, TextEncoder } from 'node:util';
-import JSZip from '../linienjagd-vendor/jszip.min.js';
+import JSZip from './jszip.min.js';
 
 const messages=[];
 const self={postMessage(message){messages.push(message);}};
@@ -13,7 +13,7 @@ const context={
   importScripts(){ /* JSZip is injected from the local vendor bundle. */ }
 };
 vm.createContext(context);
-const workerSource=await readFile(new URL('../linienjagd-worker.js',import.meta.url),'utf8');
+const workerSource=await readFile(new URL('./linienjagd-worker.js',import.meta.url),'utf8');
 vm.runInContext(workerSource,context,{filename:'linienjagd-worker.js'});
 const fixture=await readFile(new URL('./mini-transit-fixture.zip',import.meta.url));
 const buffer=fixture.buffer.slice(fixture.byteOffset,fixture.byteOffset+fixture.byteLength);

@@ -1,3 +1,13 @@
+# Linienjagd 3.0
+
+[Open the planner](https://linienjagd-live.timfreund1003.workers.dev/) · [Winnipeg on 29 December 2026](https://linienjagd-live.timfreund1003.workers.dev/?challenge=winnipeg) · [Live departures](https://linienjagd-live.timfreund1003.workers.dev/live)
+
+The deployed application is in [v3](v3/README.md). Run `npm run dev` for local development and `npm test` for the planner and legacy checks. See [benchmarks and limitations](v3/QA.md). Use `wrangler.live.toml` for the live Worker.
+
+The original app and gateway remain in this repository for compatibility. The following notes document that earlier setup.
+
+---
+
 # Linienjagd 2.0 – City-first GTFS discovery & route optimizer
 
 This package upgrades the existing Linienjagd browser application rather than replacing its routing engine. The frontend remains static-hosting friendly (GitHub Pages), while city discovery and safe GTFS downloads are handled by a small Python API behind a narrow Cloudflare Worker gateway.

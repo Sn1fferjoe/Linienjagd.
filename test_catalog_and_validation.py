@@ -5,7 +5,7 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app.main import mdb_rank, parse_mdb_feed, transitland_feed_id, validate_gtfs_zip
+from main import mdb_rank, parse_mdb_feed, transitland_feed_id, validate_gtfs_zip
 
 
 def row(source_id, city, state, cc, bbox):
@@ -113,7 +113,7 @@ def test_zip_path_traversal_is_rejected(tmp_path):
 
 
 def test_public_download_url_rejects_plain_http():
-    from app.main import validate_public_https_url
+    from main import validate_public_https_url
     try:
         validate_public_https_url("http://example.org/feed.zip")
     except Exception as exc:
@@ -124,7 +124,7 @@ def test_public_download_url_rejects_plain_http():
 
 def test_api_health_endpoint(monkeypatch):
     from fastapi.testclient import TestClient
-    from app.main import app
+    from main import app
     with TestClient(app) as client:
         response = client.get("/health")
     assert response.status_code == 200
@@ -133,7 +133,7 @@ def test_api_health_endpoint(monkeypatch):
 
 def test_city_search_api_returns_geocoder_places(monkeypatch):
     from fastapi.testclient import TestClient
-    from app import main as api
+    import main as api
 
     async def fake_search(query, limit=8):
         return [{"name": "Winnipeg", "state": "Manitoba", "country": "Canada", "countryCode": "CA",
@@ -148,7 +148,7 @@ def test_city_search_api_returns_geocoder_places(monkeypatch):
 
 def test_feed_search_api_hides_upstream_download_urls(monkeypatch):
     from fastapi.testclient import TestClient
-    from app import main as api
+    import main as api
 
     async def fake_catalog():
         return [row(717, "Winnipeg", "Manitoba", "CA", (49, 51, -99, -95))]

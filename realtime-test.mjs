@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import realtime from '../linienjagd-realtime.js';
+import realtime from './linienjagd-realtime.js';
 const {decodeFeed}=realtime;
 
 const v = n => {

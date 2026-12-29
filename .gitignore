@@ -1,0 +1,7 @@
+/dist/
+node_modules/
+__pycache__/
+.pytest_cache/
+/mini-transit-fixture.zip
+.dev.vars*
+.wrangler/

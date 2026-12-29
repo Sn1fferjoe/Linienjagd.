@@ -115,6 +115,7 @@
 
 /* City-only search flow: Photon place autocomplete -> the repository's public GTFS catalog -> the existing importer. */
 (function() {
+  if (typeof document === 'undefined') return;
   'use strict';
 
   const $ = id => document.getElementById(id);
