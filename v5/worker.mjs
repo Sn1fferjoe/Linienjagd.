@@ -1,3 +1,4 @@
+import {routing} from './routing.mjs'
 const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),x=>x.toString(16).padStart(2,'0')).join('')
 async function digest(value){
   const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))
@@ -64,6 +65,12 @@ async function account(request,env,url){
 export default {
   async fetch(request,env){
     const url=new URL(request.url),p=url.pathname
+    if(p.startsWith('/api/')&&env.RATE){
+      const category=['/api/login','/api/create'].includes(p)?'account':'app'
+      const {success}=await env.RATE.limit({key:category+':'+(request.headers.get('CF-Connecting-IP')||'local')})
+      if(!success)return json({error:'Zu viele Anfragen. Bitte kurz warten.'},429)
+    }
+    if(p==='/api/route'||p==='/api/address')return routing(request,env,json)
     const params={'/api/dep':['stop'],'/api/near':['lat','lon'],'/api/find':['q']}[p]
     if(params&&request.method==='GET'){
       const target=new URL(p,'https://linienjagd-live.timfreund1003.workers.dev')

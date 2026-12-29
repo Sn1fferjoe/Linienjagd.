@@ -1,4 +1,10 @@
 const paths={
+  panel:'M3 4h18v16H3zM9 4v16M5.5 8h1M5.5 12h1',
+  sign:'M12 21V3M3 5h15l3 3-3 3H3zM18 14H5l-2 2.5L5 19h13z',
+  chart:'M3 3v18h18M8 15v-4m5 4V6m5 9V9',
+  lab:'M9 3h6M10 3v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M7 15h10',
+  swap:'M7 20V4L3 8m14-4v16l4-4M7 4l4 4m6 12-4-4',
+  plus:'M12 4v16M4 12h16',
   logo:'M5 17V8a3 3 0 013-3h9M7 19h10a3 3 0 003-3V9M5 12h14M3 19a2 2 0 104 0 2 2 0 10-4 0M17 5a2 2 0 104 0 2 2 0 10-4 0',
   road:'M6 7a2.5 2.5 0 110-5 2.5 2.5 0 010 5Zm12 15a2.5 2.5 0 110-5 2.5 2.5 0 010 5ZM9 4.5h7a3.75 3.75 0 010 7.5H8a3.75 3.75 0 000 7.5h7',
   flag:'M5 21V4c5-5 9 5 15 0v11c-6 5-10-5-15 0',
@@ -18,5 +24,5 @@ const paths={
 export const icon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" fill="none"><path d="'+paths[name]+'"/></svg>'
 export const $=id=>document.getElementById(id)
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';')
-export const clock=(t,sec=false)=>new Date(t*1000).toISOString().slice(11,sec?19:16)+(t>=86400?' +'+Math.floor(t/86400):'')
+export const clock=(t,sec=false)=>new Date(t*1000).toISOString().slice(11,sec?19:16)+(t<0?' −1':t>=86400?' +'+Math.floor(t/86400):'')
 export const short=s=>s.replace(/^(Northbound|Southbound|Eastbound|Westbound) /,'').replace(/ \(.+\)$/,'')

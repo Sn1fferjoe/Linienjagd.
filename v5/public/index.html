@@ -6,15 +6,19 @@
 <meta name="theme-color" content="#0c1017">
 <link rel="stylesheet" href="/font.css"><link rel="stylesheet" href="/leaflet.css"><link rel="stylesheet" href="/ui.css">
 <script src="/leaflet.js" defer></script><script src="/app.mjs" type="module"></script>
+<link rel="stylesheet" href="/dashboard.css">
 </head>
 <body>
 <header><div class="bar">
 <a href="#plan" class="brand"><i data-i="logo"></i>linienjagd</a>
-<nav aria-label="Bereich">
-<button data-page="plan" aria-current="page"><i data-i="road"></i>Planer</button>
-<button data-page="tour"><i data-i="flag"></i>Challenge</button>
-<button data-page="live"><i data-i="signal"></i>Live</button>
-<button data-page="saves"><i data-i="bookmark"></i>Gespeichert</button>
+<nav aria-label="Bereich" id="rail">
+<button id="expand" aria-label="Navigation erweitern" aria-expanded="false"><i data-i="panel"></i><span>Menü</span></button>
+<button data-page="plan" aria-current="page" aria-label="Tour planen" title="Planer"><i data-i="road"></i><span>Planer</span></button>
+<button data-page="journey" aria-label="Von A nach B" title="A nach B"><i data-i="sign"></i><span>A nach B</span></button>
+<button data-page="live" aria-label="Live-Abfahrten" title="Live"><i data-i="signal"></i><span>Live</span></button>
+<button data-page="tour" aria-label="Challenge" title="Challenge"><i data-i="flag"></i><span>Challenge</span></button>
+<button data-page="stats" aria-label="Statistik" title="Statistik"><i data-i="chart"></i><span>Statistik</span></button>
+<button data-page="saves" aria-label="Gespeichert" title="Gespeichert"><i data-i="bookmark"></i><span>Archiv</span></button>
 </nav>
 <button id="profile" class="quiet"><i data-i="user"></i><span id="user">Gast</span></button>
 </div></header>
@@ -50,7 +54,31 @@
 <button class="primary" id="go" disabled>Tour berechnen <i data-i="arrow"></i></button>
 <p class="tip" id="status" role="status">Fahrplan wird geladen …</p>
 </form>
+<details id="lab"><summary><i data-i="lab"></i>Suchlabor<i data-i="chevron"></i></summary><small id="labText">Wähle „Alle vergleichen“ und berechne eine Tour, um die Suchverfahren zu vergleichen.</small><div id="labRuns"></div></details>
 </section>
+<section id="journey" hidden>
+<form id="finder">
+<div class="points" id="jPoints"></div>
+<div class="between"><button type="button" id="addVia" class="quiet"><i data-i="plus"></i>Zwischenhalt</button><button type="button" id="swap" class="quiet"><i data-i="swap"></i>Tauschen</button></div>
+<label class="check" id="orderLabel" hidden>Reihenfolge optimieren<input type="checkbox" id="reorder"></label>
+<div class="switch" id="timing"><button type="button" data-time="now">Jetzt</button><button type="button" data-time="depart" aria-pressed="true">Abfahrt</button><button type="button" data-time="arrive">Ankunft bis</button></div>
+<div class="pair" id="jTime"><label>Fahrtag<input id="jDate" type="date" min="2026-12-13" max="2027-04-10" required></label><label>Winnipeg<input id="jClock" type="time" required></label></div>
+<label>Sortieren nach<select id="jGoal"><option value="balanced">Ausgewogen</option><option value="fast">Zeit</option><option value="few">Wenig Umstiege</option><option value="walk">Kurze Fußwege</option><option value="safe">Mehr Reserve</option></select></label>
+<div class="pair"><label>Max. Umstiege<select id="changes"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label><label>Puffer (Min.)<input id="jBuffer" type="number" value="3" min="0" max="30" required></label></div>
+<details><summary><i data-i="sliders"></i>Fußwege &amp; Komfort<i data-i="chevron"></i></summary>
+<div class="fields">
+<div class="pair"><label>Max. je Weg (m)<input id="jWalk" type="number" value="400" min="0" max="1500" required></label><label>Tempo (km/h)<input id="jSpeed" type="number" value="4" min="2" max="6" step=".5" required></label></div>
+<label class="check">Nur rollstuhlgerechte Busse<input type="checkbox" id="accessible"></label>
+<small>Nur Fahrzeugdaten. Die Zugänglichkeit der Halte und Wege ist unbekannt.</small>
+<label class="check">Live-Hinweise<input type="checkbox" id="jLive" checked></label>
+</div></details>
+<label class="check">Geschätzte Fußwege erlauben<input type="checkbox" id="estimates"></label>
+<button class="primary" id="findRoute">Verbindungen suchen<i data-i="arrow"></i></button>
+<p id="jStatus" role="status" class="tip"></p>
+</form>
+<div id="jOptions"></div>
+</section>
+<section id="stats" hidden></section>
 <section id="tour" hidden></section>
 <section id="live" hidden>
 <h2>Abfahrten</h2>
@@ -74,6 +102,8 @@
 <div id="mapmenu" hidden></div>
 </div>
 <div id="details"></div>
+<div id="jResult" hidden></div>
+<div id="analysis" hidden></div>
 <div id="overview"></div>
 <div id="itinerary"></div>
 </div></div>

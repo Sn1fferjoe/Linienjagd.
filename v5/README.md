@@ -1,3 +1,39 @@
+# Linienjagd · Winnipeg First 4.1
+
+Development branch based on the existing v5 application at 362ccb7. The 4.1 label describes the requested feature set. The v5 path, guest database, cookie, save format and service bindings remain compatible. No production configuration has changed.
+
+## Local verification
+
+Run these commands from the v5 directory with Node 24 and Python 3. The preview uses in-memory SQLite for accounts, browser IndexedDB for guests and the packaged winter schedule. It does not connect to the production account database or Live Worker. Use the displayed loopback address to keep origin checks consistent.
+
+```sh
+node --test test/*.test.mjs test/v4/*.test.mjs
+node qa/benchmark.mjs
+node dev.mjs
+```
+
+For an additional DOM integration test, supply LinkeDOM through the LJ_DOM environment variable pointing to its ESM worker module, or install linkedom as a local development dependency. Run `node qa/interactions.mjs`. This uses a map spy, local worker messages, a memory library and simulated offline HTTP. It checks app interactions without a visual browser or external accounts. The simulated clock must be inside the archive for the live fallback case.
+
+## Changes
+
+- The fixed rail covers the tour planner, A-to-B, live board, active challenge, analytics and saves. Account remains in the header. The search lab compares the last completed strategies in the tour planner. Narrow phones use a bottom bar.
+- A-to-B uses an independent six-hour timetable search with rounds for each boarding. Forward and reverse searches support up to four pass-through stops. Optional reordering uses a bit mask. Labels and result count are bounded. The search aims for useful alternatives and does not certify optimality. Walking estimates require opt-in. Transfers at the same stop remain available offline. For points off the network, the local fallback uses 1.3 times straight-line distance only with explicit permission. It cannot verify pedestrian access. Accessibility checks cover the vehicle flag only.
+- The app shows a maximum of five choices. Saved journeys reopen by querying their parameters and attempting to reselect the saved trips. Following a trip is manual. Live predictions can flag a threatened connection and suggest replanning. A missed ride is excluded from the next search. No persistent GPS history is needed.
+- Statistics show scheduled coverage, time components, walking, approximate bus distance, ride extremes and transfer reserve. Scrub the chart or use the keyboard to choose the map leg. Recorded confirmations and forecast samples are reported separately. A replan scopes time and distance to the new suffix.
+- The challenge search can return a verified candidate early. The 72-line example passes the same validator as new solutions. Cancellation of a skipped ride leaves challenge state intact. Older saves without history fields remain supported.
+- The service worker caches local application files, GTFS and route geometry. Live board fallback lists up to three hours of scheduled departures. Street tiles, address queries, live predictions, remote routing and synchronization require connectivity.
+- The archive uses Manitoba's UTC−5 offset throughout. See [Manitoba time change](https://www.gov.mb.ca/timechange/). Review date limits, time zone rules and OTP graph validity together before replacing the archive.
+
+## Integration and release checks
+
+Use the example Wrangler file only with an isolated database and test service. Bundle the Worker entry and routing.mjs together. DB and LIVE keep their previous roles. The optional RATE binding limits requests. Configure the namespace separately per environment. No schema migration is required. Never reuse production database writes in tests.
+
+For street routing provide a separate OpenTripPlanner 2 instance with the GTFS GraphQL planConnection API. Build a graph from the exact packaged GTFS archive and a Winnipeg OpenStreetMap PBF. The OTP feed ID must match OTP_FEED. The optional script in routing/ prepares and serves the graph locally. The dev server accepts OTP_URL=http://127.0.0.1:8080/otp/gtfs/v1 and OTP_FEED. In a remote environment configure an HTTPS endpoint and an optional OTP_TOKEN secret. Only the selected stop IDs or coordinates and relevant search parameters are sent. Optional waypoint reordering always uses local search. The municipal address search sends a query on explicit submission to [City of Winnipeg Addresses](https://data.winnipeg.ca/City-Planning/Addresses/cam2-ii3u). Live data, address responses and OTP have contract tests with fixtures. Check actual response formats before release.
+
+Release checks still needed include a physical iPad and phone, keyboard and screen reader review, reduced motion, real street crossings, real OTP and municipal responses, an authenticated D1 cross-device session, live data freshness and production latency. Test with fresh and previously populated service worker caches. For rollback use the previous Worker and asset version together, preserving the database. No migration or automatic release is part of this branch.
+
+## Previous release notes
+
 # Linienjagd 5.0
 
 [Winnipeg planner and tracker](https://linienjagd-lab.timfreund1003.workers.dev/)

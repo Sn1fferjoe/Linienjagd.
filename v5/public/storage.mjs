@@ -21,10 +21,21 @@ export async function api(path,method='GET',body){
 }
 export function check(t){
   const point=s=>s&&Number.isFinite(s.lat)&&Number.isFinite(s.lon)&&Math.abs(s.lat)<90&&Math.abs(s.lon)<180&&typeof s.name==='string'&&typeof s.id==='string'
+  const endpoint=p=>p&&typeof p.name==='string'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&p.lat>49.68&&p.lat<50.08&&p.lon> -97.5&&p.lon< -96.88&&(!p.id||/^\d{4,6}$/.test(p.id))
+  if(t?.kind==='journey'){
+    const o=t.options
+    if(!o||!Number.isInteger(o.buffer)||o.buffer<0||o.buffer>1800||!Number.isInteger(o.changes)||o.changes<0||o.changes>6||
+      !Number.isInteger(o.limit)||o.limit<0||o.limit>1500||!Number.isFinite(o.speed)||o.speed<2||o.speed>6||
+      typeof o.estimate!=='boolean'||typeof o.arrive!=='boolean'||typeof o.accessible!=='boolean'||
+      !endpoint(o.from)||!endpoint(o.to)||!Array.isArray(o.via)||o.via.length>4||!o.via.every(p=>endpoint(p)&&p.id)||
+      !Number.isInteger(o.at)||o.at<0||o.at>=86400||!Array.isArray(o.blocked)||o.blocked.some(x=>typeof x!=='string')||
+      !['balanced','safe','few','walk','fast'].includes(o.goal))throw Error('Ungültige Verbindung.')
+  }
+  if(t?.events&&(!Array.isArray(t.events)||t.events.some(e=>!e||typeof e.kind!=='string')))throw Error('Ungültiger Verlauf.')
   if(t?.schema!==5||typeof t.name!=='string'||!/^[-a-f0-9]{36}$/.test(t.id)||!Array.isArray(t.done)||t.done.some(d=>typeof d!=='string')||
   !Array.isArray(t.plan?.rides)||!t.plan.rides.length||t.plan.rides.length>500||!Array.isArray(t.options?.excluded)||!Array.isArray(t.options?.required)||
   !/^202[67]-\d\d-\d\d$/.test(t.options.date)||!Number.isInteger(t.options.start)||!Number.isInteger(t.options.duration)||
-  t.plan.rides.some(r=>!point(r.from)||!point(r.to)||!Array.isArray(r.stops)||!r.stops.every(point)||typeof r.line!=='string'||typeof r.route!=='string'||!Number.isFinite(r.arr)||!Number.isFinite(r.dep)||!Array.isArray(r.sequence)||r.walk&&(!point(r.walk.from)||!point(r.walk.to))||r.path&&(!Array.isArray(r.path)||!r.path.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))))
+  t.plan.rides.some(r=>!point(r.from)||!point(r.to)||!Array.isArray(r.stops)||!r.stops.every(point)||typeof r.line!=='string'||typeof r.route!=='string'||!Number.isFinite(r.arr)||!Number.isFinite(r.dep)||(t.kind!=='journey'&&!Array.isArray(r.sequence))||r.walk&&(t.kind==='journey'?(!endpoint(r.walk.from)||!endpoint(r.walk.to)):(!point(r.walk.from)||!point(r.walk.to)))||r.path&&(!Array.isArray(r.path)||!r.path.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))))
   throw Error('Ungültige Challenge-Datei.')
   for(const ride of [...t.plan.rides,...(t.log||[]),...(t.prev?.plan?.rides||[])]){
     if(!point(ride.from)||!point(ride.to)||!Array.isArray(ride.stops)||!ride.stops.every(point)||

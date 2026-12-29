@@ -252,6 +252,7 @@ export async function ingest(zip, date, progress = () => {}) {
         id: t.trip_id,
         service: t.service_id,
         route,
+        accessible: t.wheelchair_accessible === '1',
         head: t.trip_headsign || '',
         shape: t.shape_id,
         e: [],

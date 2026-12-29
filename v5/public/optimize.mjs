@@ -52,7 +52,7 @@ function small(n,o,until,offer){
     }
   }
 }
-export async function optimize(n,input,report=()=>{}){
+export async function optimize(n,input,report=()=>{},reference=null){
   const pool=[],o=options(n,input),start=performance.now(),all=input.method==='auto'
   const methods=all?['E1','E0','E2']:[input.method||'E2']
   let checked=0
@@ -65,15 +65,22 @@ export async function optimize(n,input,report=()=>{}){
     pool.push({...verified,key,method})
     pool.sort((a,b)=>compare(a,b,o.goal))
     if(pool.length>3)pool.pop()
-    report({method,best:pool[0].coverage,total:o.active.size,checked})
+    const {key:firstKey,...best}=pool[0]
+    report({method,best:best.coverage,total:o.active.size,checked,...(firstKey===key?{candidate:best}:{})})
+  }
+  // An eligible reference only enters the pool after the same replay as a fresh result.
+  if(reference&&all){
+    try{offer(reference,'Referenz · geprüft')}catch{ /* different schedule or filters */ }
   }
   if(all)small(n,o,start+o.ms*.05,offer)
   for(const [k,method] of methods.entries()){
     const ms=Math.max(100,Math.round(o.ms*(all?[.32,.29,.39][k]:1)))
     const progress=p=>report({method,best:pool[0]?.coverage||0,total:o.active.size,checked,pass:p?.pass,scans:p?.scans})
     progress()
+    const started=performance.now()
     const run=await solve(n,{...input,ms},{strategy:method,greedy:all&&method==='E1'&&o.ms>=8000,width:input.width||4,onProgress:progress,onAlternative:r=>offer(r,method)})
     for(const r of run.candidates)offer(r,method)
+    report({method,total:o.active.size,best:pool[0]?.coverage||0,checked,run:{best:Math.max(0,...run.candidates.map(r=>r.coverage)),ms:performance.now()-started}})
   }
   if(!pool.length)throw Error('Keine passende Fahrt gefunden. Prüfe Zeitfenster, Ziel und Pflichtlinien.')
   return pool.map(({key,...r})=>r)

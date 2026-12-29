@@ -1,7 +1,8 @@
+import {journeys} from './journey.mjs'
 import './jszip.min.js'
 import {ingest,STEP} from './v3/gtfs.mjs'
 import {geometry} from './v4/worker/shapes.mjs'
-import {optimize,compare} from './optimize.mjs'
+import {optimize} from './optimize.mjs'
 import {audit} from './v4/engine/replay.mjs'
 let archive, network
 async function open(date) {
@@ -23,16 +24,16 @@ function variant(n,id,line,sec) {
   const stop=n.stopIDs.get(id)
   let best=Infinity,ride
   for(const {t,shift} of n.runs){
-    if((line&&t.route.name!==line)||shift!==0)continue
+    if(line&&t.route.name!==line)continue
     const e=t.e
     for(let j=0;j<e.length-STEP;j+=STEP){
       if(e[j]!==stop||!(e[j+3]&1))continue
-      const diff=e[j+2]-sec,score=diff<0?86400-diff:diff
+      const diff=e[j+2]+shift-sec,score=diff<0?259200-diff:diff
       if(score>=best)continue
       const stops=[]
       for(let i=0;i<e.length;i+=STEP)stops.push(n.stops[e[i]])
       best=score
-      ride={line:t.route.name,route:t.route.id,head:t.head,stops,shape:t.shape,from:stops[0],to:stops.at(-1),dep:e[2],arr:e[e.length-4],focus:id}
+      ride={line:t.route.name,route:t.route.id,head:t.head,stops,shape:t.shape,from:stops[0],to:stops.at(-1),dep:e[2]+shift,arr:e[e.length-4]+shift,focus:id}
     }
   }
   return ride
@@ -45,6 +46,23 @@ self.onmessage=async({data:m})=>{
       const lines=n.lines.filter(l=>l.today).sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}))
       return send('ready',{lines,stops:n.stops.map((s,i)=>({...s,board:n.boardable.has(i)})).filter((s,i)=>n.served.has(i))})
     }
+    if(m.type==='journey'){
+      const results=journeys(n,m.options)
+      await geometry(archive,{rides:results.flatMap(p=>p.rides)}, {})
+      return send('journeys',results)
+    }
+    if(m.type==='departures'){
+      const rows=[],stop=n.stopIDs.get(m.id)
+      for(const {t,shift} of n.runs){
+        const e=t.e
+        for(let j=0;j+STEP<e.length;j+=STEP){
+          if(e[j]!==stop||!(e[j+3]&1))continue
+          const dep=e[j+2]+shift
+          if(dep>=m.sec&&dep<=m.sec+10800)rows.push({line:t.route.name,head:t.head,dep})
+        }
+      }
+      return send('departures',rows.sort((a,b)=>a.dep-b.dep).slice(0,16))
+    }
     if(m.type==='variant'){
       const ride=variant(n,m.id,m.line,m.sec)
       if(!ride)throw Error('Keine passende Fahrt an diesem Halt im Fahrplan.')
@@ -56,7 +74,7 @@ self.onmessage=async({data:m})=>{
       await geometry(archive,result,{})
       return send('path',result)
     }
-    const pool=await optimize(n,m.options,p=>send('progress',p))
+    let reference
     // Recheck the bundled 72-line result against this day's services and every
     // user constraint. A different weekday, changed times or missing trip can
     // invalidate it. Never substitute the example for a failed search.
@@ -65,12 +83,10 @@ self.onmessage=async({data:m})=>{
       try{
         const {plan}=await fetch('/example.json').then(r=>r.json())
         for(const ride of plan.rides)ride.serviceDate=o.date.replaceAll('-','')
-        const candidate=audit(n,o,plan)
-        candidate.method='Referenz · geprüft'
-        if(!pool.some(r=>r.coverage===candidate.coverage&&r.duration===candidate.duration&&r.meters===candidate.meters))pool.push(candidate)
-        pool.sort((a,b)=>compare(a,b,o.goal));pool.splice(3)
+        reference=plan
       }catch{ /* The dated schedule or constraints differ. */ }
     }
+    const pool=await optimize(n,m.options,p=>send('progress',p),reference)
     await geometry(archive,{rides:pool.flatMap(i=>i.rides)},{})
     send('result',pool)
   }catch(e){send('failure',e.message)}

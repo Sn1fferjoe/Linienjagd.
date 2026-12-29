@@ -13,7 +13,7 @@ tiles.addTo(map)
 const attr=L.control.attribution({prefix:false,position:'bottomright'}).addTo(map)
 attr.addAttribution('© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Winnipeg Transit')
 const group=L.layerGroup().addTo(map)
-let data=[],at=0,all=false,preview=false,select=()=>{},live=()=>{},anim=0,bounds,vehicle,network
+let onPoint=null,exit=null,markers=[],data=[],at=0,all=false,preview=false,select=()=>{},live=()=>{},anim=0,bounds,vehicle,network
 const pt=s=>[s.lat,s.lon]
 const canvas=document.createElement('canvas')
 canvas.className='roads'
@@ -78,8 +78,12 @@ function marker(s,i,major){
     c.bindTooltip(esc(short(s.name)),{permanent:true,direction:left?'left':'right',offset:[left?-7:7,i===0?-16:16],className:'stoplabel',opacity:1})
   }
 }
+function drawWalk(w){
+  if(!w||!prefs.walks)return
+  L.polyline(w.path||[pt(w.from),pt(w.to)],{weight:3,color:prefs.light?'#1e2831':'#fff',dashArray:'2 7',interactive:false}).addTo(group)
+}
 function line(r,i,overview){
-  if(r.walk&&prefs.walks)L.polyline([pt(r.walk.from),pt(r.walk.to)],{weight:3,color:prefs.light?'#1e2831':'#fff',dashArray:'2 7'}).addTo(group)
+  drawWalk(r.walk)
   const path=r.path||r.stops.map(pt),color=prefs.color
   const drawLine=(weight,opacity,extras={})=>L.polyline(path,{color,weight,opacity,lineCap:'round',lineJoin:'round',interactive:false,...extras}).addTo(group)
   if(!r.path){drawLine(3,.85,{dashArray:'3 7'});return path}
@@ -120,7 +124,7 @@ function animate(paths,repeat=false){
   tick(start)
 }
 function draw(reframe=true){
-  if(!data.length)return
+  if(!data.length){showPoints(markers);return}
 
   group.clearLayers();map.closePopup();cancelAnimationFrame(anim)
   document.body.classList.toggle('less',!!prefs.reduce)
@@ -128,6 +132,11 @@ function draw(reframe=true){
   $('map').classList.toggle('light',!!prefs.light)
   const r=data[at],rides=all?data:[r]
   bounds=L.latLngBounds(rides.flatMap(x=>[...(x.path||x.stops.map(pt)),...(x.walk&&prefs.walks?[pt(x.walk.from)]:[])]))
+  if(exit&&prefs.walks&&(all||at===data.length-1)){
+    bounds.extend(pt(exit.to))
+    drawWalk(exit)
+    L.circleMarker(pt(exit.to),{radius:6,color:'#fff',fillColor:'#090b14',fillOpacity:1}).addTo(group)
+  }
   if(reframe)fit()
   streets()
   const paths=rides.map((x,i)=>line(x,i,all))
@@ -145,7 +154,35 @@ function draw(reframe=true){
   else{animate(paths);$('details').querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>{const s=r.stops[b.dataset.stop];map.setView(pt(s),Math.max(15,map.getZoom()),{animate:!reduced()});L.popup().setLatLng(pt(s)).setContent(popup(s)).openOn(map);reveal()})}
 }
 export function reveal(){if(innerWidth<900||$('frame').getBoundingClientRect().top<0)$('frame').scrollIntoView({behavior:reduced()?'instant':'smooth',block:'start'})}
-export function showMap(rides,index,onSelect,onLive,example=false){
-  data=rides;at=index;select=onSelect;live=onLive;all=false;preview=example
+export function showMap(rides,index,onSelect,onLive,example=false,end=null,overview=false){
+  exit=end;markers=[]
+  $('frame').classList.remove('empty')
+  data=rides;at=index;select=onSelect;live=onLive;all=overview&&rides.length>1;preview=example
   draw()
 }
+
+export function showPoints(points){
+  cancelAnimationFrame(anim);group.clearLayers();map.closePopup()
+  markers=points;data=[];exit=null;vehicle=null
+  $('frame').classList.add('empty')
+  $('map').classList.toggle('light',!!prefs.light)
+  $('mapInfo').textContent=onPoint?'Auf die Karte tippen':'Start und Ziel'
+  $('details').replaceChildren()
+  bounds=L.latLngBounds(points.map(pt))
+  if(points.length)fit()
+  for(const [i,s] of points.entries()){
+    const dot=L.circleMarker(pt(s),{radius:7,weight:2,color:'white',fillOpacity:1,fillColor:i===0?'#30c798':'#ff52dc'}).addTo(group)
+    dot.bindTooltip(esc(short(s.name)),{permanent:true,direction:i?'left':'right',className:'stoplabel'})
+  }
+}
+export function pickPoint(handler){
+  onPoint=handler
+  $('map').style.cursor=handler?'crosshair':''
+  if(handler){$('mapInfo').textContent='Auf die Karte tippen';reveal()}
+}
+map.on('click',({latlng:p})=>{
+  if(!onPoint)return
+  const choose=onPoint
+  pickPoint(null)
+  choose({lat:p.lat,lon:p.lng,name:'Kartenpunkt · '+p.lat.toFixed(4)+', '+p.lng.toFixed(4)})
+})

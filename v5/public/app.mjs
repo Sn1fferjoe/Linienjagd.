@@ -1,9 +1,23 @@
 import {$,esc,icon,clock,short} from './icons.mjs'
 import {Library,api,check,compact} from './storage.mjs'
 import {showMap,reveal} from './map.mjs'
-const keys=['plan','tour','live','saves']
-const names=['Tour planen','Deine Challenge','Live-Tracker','Gespeicherte Touren']
-let zone='America/Winnipeg'
+import {connections} from './connections.mjs'
+import {dashboard} from './analytics.mjs'
+import {version} from './journey.mjs'
+const keys=['plan','tour','live','saves','journey','stats']
+function rail(expanded){
+  document.body.classList.toggle('expanded',expanded)
+  $('expand').setAttribute('aria-expanded',expanded)
+  $('expand').ariaLabel=expanded?'Navigation einklappen':'Navigation erweitern'
+}
+try{rail(localStorage.ljWide==='true')}catch{}
+$('expand').onclick=()=>{
+  rail(!document.body.classList.contains('expanded'))
+  try{localStorage.ljWide=String(document.body.classList.contains('expanded'))}catch{}
+}
+const names=['Tour planen','Deine Challenge','Live-Tracker','Gespeicherte Touren','Von A nach B','Statistik']
+// Pinned winter calendar. Older iPads may still have pre-November 2026 tzdata.
+const zone='Etc/GMT+5'
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:zone})
 const localTime=()=>new Date().toLocaleTimeString('en-GB',{timeZone:zone,hour12:false})
 const nowSec=()=>seconds(localTime())
@@ -40,6 +54,7 @@ let worker,seq=0,loaded='',queue=Promise.resolve(),pending=new Map(),lines=[],st
 let configuration={from:'20245',to:'',hub:'',excluded:[],required:[]}
 let account='',status='Auf diesem Gerät',manual=[],booted=false
 const library=new Library(s=>{status=s;$('syncInfo').textContent=s;if($('savedState'))$('savedState').textContent=s;if(s.includes('!')||s.includes('Konflikt'))note(s)})
+const trips=connections({modal,close,note,job,stops:()=>stops,openLive,today,nowSec,seconds,library,savedStatus:()=>status})
 function resetWorker(){
   worker?.terminate();loaded=''
   for(const {reject} of pending.values())reject(Error('Abgebrochen'))
@@ -99,10 +114,10 @@ function pick(kind,cb,closeAfter=true){
   $('query').oninput=draw;draw();$('query').focus()
 }
 document.querySelectorAll('[data-pick]').forEach(b=>b.onclick=()=>pick(b.dataset.pick,s=>{configuration[b.dataset.pick]=s?.id||'';configLabels();if(s)variant(s)}))
-async function variant(s,line,sec=nowSec()){
+async function variant(s,line,sec=nowSec(),day){
   const current=++variantId
   try{
-    const ride=await job('variant',{date:loaded||$('date').value,id:s.id,line,sec})
+    const ride=await job('variant',{date:day||(page==='live'?today():loaded||$('date').value),id:s.id,line,sec})
     if(current!==variantId)return
     showMap([ride],0,()=>{},openLive)
     $('details').insertAdjacentHTML('afterbegin','<div class="between tip">Linienvorschau ab #'+esc(s.id)+btn('returnMap','Zur Tour','quiet')+'</div>')
@@ -131,7 +146,7 @@ function settings(){
   if(rest&&(!Number.isFinite(pause)||rest[1]>start+duration))throw Error('Die Pause muss ins Zeitfenster passen.')
   if(dateAdd(date,Math.floor((start+duration-1)/86400))>$('date').max)throw Error('Das Ende liegt außerhalb des Fahrplans.')
   if(!stop(configuration.from)?.board)throw Error('Starthaltestelle auswählen.')
-  return {...structuredClone(configuration),alerts:$('alerts').checked,goal:$('goal').value,modes:['bus'],start,date,duration,buffer:num('buffer')*60,limit:$('walk').value==='none'?0:num('limit'),estimate:$('walk').value==='estimate',speed:num('speed'),ms:num('budget')*1000,width:num('width'),method:$('method').value,rest,minRide:num('minRide')*60}
+  return {network:version,...structuredClone(configuration),alerts:$('alerts').checked,goal:$('goal').value,modes:['bus'],start,date,duration,buffer:num('buffer')*60,limit:$('walk').value==='none'?0:num('limit'),estimate:$('walk').value==='estimate',speed:num('speed'),ms:num('budget')*1000,width:num('width'),method:$('method').value,rest,minRide:num('minRide')*60}
 }
 function restore(o){
   configuration={from:o.from,to:o.to||'',hub:o.hub||'',excluded:o.excluded,required:o.required}
@@ -142,16 +157,41 @@ function restore(o){
 }
 $('setup').onsubmit=e=>{e.preventDefault();try{calculate(settings())}catch(e){error(e)}}
 async function calculate(options,replan=false){
-  const cancel=()=>{resetWorker();load(options.date).catch(error)}
-  modal(replan?'Resttour berechnen':'Tour berechnen','<div class="loading">'+icon('bus')+'</div><p id="progress" role="status">Fahrplan vorbereiten …</p><progress id="budgetBar" max="'+options.ms+'" value="0"></progress><small id="elapsed"></small>'+btn('cancel','Abbrechen'),cancel)
+  let candidate,take=false,cancelled=false
+  const cancel=()=>{cancelled=true;resetWorker();load(options.date).catch(error)}
+  modal(replan?'Resttour berechnen':'Tour berechnen','<div class="loading">'+icon('bus')+'</div><p id="progress" role="status">Fahrplan vorbereiten …</p><progress id="budgetBar" max="'+options.ms+'" value="0"></progress><small id="elapsed"></small><button id="take" class="primary" hidden>Beste Tour übernehmen</button>'+btn('cancel','Abbrechen'),cancel)
   $('cancel').onclick=()=>{cancel();close()}
+  $('take').onclick=()=>{
+    if(!candidate)return
+    take=true
+    $('take').hidden=true
+    $('progress').textContent='Tour und Streckenverlauf prüfen …'
+    resetWorker()
+  }
+  const lab=new Map()
   const init=performance.now()
   const timer=setInterval(()=>{if(!$('elapsed'))return;const t=Math.round(performance.now()-init);$('budgetBar').value=t;$('elapsed').textContent=(t/1000).toFixed(1)+' s · Suchbudget '+options.ms/1000+' s'},120)
   try{
     await load(options.date)
+    if(cancelled)return
     const pool=await job('run',{date:options.date,options},p=>{
+      if(p.candidate&&$('take')){
+        candidate=p.candidate
+        $('take').hidden=false
+        $('take').textContent=p.best+' / '+p.total+' Linien jetzt prüfen'
+      }
+      if(p.run){
+        lab.set(p.method,p.run)
+        $('labText').textContent='Letzte Suche · beste gefundene Abdeckung je Verfahren'
+        $('labRuns').innerHTML=[...lab].map(([method,x])=>'<div class="between"><b>'+esc(method)+'</b><span>'+x.best+' / '+p.total+' Linien</span><small>'+(x.ms/1000).toFixed(2)+' s</small></div>').join('')
+      }
       if($('progress'))$('progress').textContent=p.method+' · '+(p.best?p.best+' / '+p.total+' Linien':'Suche läuft')+(p.checked?' · '+p.checked+' geprüft':'')
+    }).catch(async e=>{
+      if(!take||cancelled||e.message!=='Abgebrochen')throw e
+      const plan=await job('path',{date:options.date,options,plan:candidate,verify:true})
+      return [{...plan,method:candidate.method}]
     })
+    if(cancelled)return
     close()
     if(replan)return compare(pool,options)
     choices=pool
@@ -179,10 +219,15 @@ async function activate(t,save=false){
   if(page==='tour')drawTour()
   if(page==='live')nextLive()
 }
-function focusRide(i,scroll=true){
+function stats(){
+  dashboard(view,view===example,selected,i=>{if(page==='stats')focusRide(i,false,true)})
+}
+function focusRide(i,scroll=true,fromPlot=false){
   if(!view||!view.plan.rides[i])return
   variantId++;selected=i
   showMap(view.plan.rides,i,focusRide,openLive,view===example)
+  if(page==='stats'&&!fromPlot)stats()
+  if(page==='stats'&&fromPlot)return
   $('itinerary').querySelectorAll('[data-ride]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.ride===i))
   const cell=$('itinerary').querySelector('[data-ride="'+i+'"]')
   if(cell){
@@ -203,9 +248,8 @@ function renderPlan(index=0){
   '<div class="between"><small>'+(ex?'06:00 ab #20245 · 3 Min. Puffer':esc(r.method||'Import')+' · nach Fahrplan')+(r.estimated?' · Fußwege geschätzt':'')+'</small>'+(!ex&&missing.length?'<button id="missing" class="quiet">'+missing.length+' offen</button>':'')+'</div>'+
   (choices.length>1&&!started?'<div class="alternatives">'+choices.map((p,i)=>'<button data-alt="'+i+'" aria-pressed="'+(p.rides[0].trip===r.rides[0].trip&&p.duration===r.duration&&p.meters===r.meters)+'">'+esc(p.method)+' · '+p.coverage+' Linien<small>'+duration(p.duration)+' · '+p.meters+' m</small></button>').join('')+'</div>':'')+
   '<div class="actions">'+btn('begin',ex?'Beispiel starten':started?'Challenge öffnen':'Challenge starten','primary')+btn('download','JSON sichern')+'</div>'
-  const cumulative=new Set(o.done||[])
-  const points=r.rides.map(x=>[Math.round((x.arr-o.start)/Math.max(1,o.duration)*500),Math.round(72-cumulative.add(x.route).size/Math.max(count,1)*70)])
-  $('overview').insertAdjacentHTML('beforeend','<details class="curve"><summary>'+icon('road')+'Linien im Tourverlauf'+icon('chevron')+'</summary><svg viewBox="0 0 500 77" role="img" aria-label="Geplante Abdeckung im Zeitverlauf"><path d="M0 72H500M0 37H500M0 2H500" stroke="#334255"/><path d="M0 '+(72-(o.done?.length||0)/count*70)+points.map(([x,y])=>' H'+x+' V'+y).join('')+'" fill="none" stroke="#67f5c6" stroke-width="2"/></svg><div class="between"><small>'+clock(o.start)+'</small><small>'+clock(o.start+o.duration)+'</small></div></details>')
+  $('overview').insertAdjacentHTML('beforeend','<button id="curveLink" class="rowbtn">'+icon('chart')+'Tourverlauf & Statistik'+icon('chevron')+'</button>')
+  $('curveLink').onclick=()=>go('stats')
   if(r.estimated||r.rides.some(x=>x.slack===0))$('overview').insertAdjacentHTML('beforeend','<small class="warn">'+(r.estimated?'Gehwege vor Ort prüfen. ':'')+(r.rides.slice(1).filter(x=>x.slack===0).length||0)+' Umstiege ohne zusätzliche Reserve.</small>')
   if($('missing'))$('missing').onclick=()=>modal('Offene Linien','<p>'+missing.map(l=>esc(l.name)).join(', ')+'</p><small>Die Suche hat diese Linien nicht erreicht. Andere Verbindungen können möglich sein.</small>')
   $('begin').onclick=begin
@@ -219,7 +263,7 @@ function renderPlan(index=0){
 async function begin(){
   if(!active){
     if(!confirm('Die Beispieltour vom 29.12.2026 ab 06:00 mit geschätzten Fußwegen starten? Für eigene Einstellungen zuerst eine Tour berechnen.'))return
-    const t={...example,done:[...manual],id:crypto.randomUUID(),name:'Winnipeg · '+fmt(example.options.date),log:[],cursor:0}
+    const t={...example,options:{...example.options,network:version},done:[...manual],id:crypto.randomUUID(),name:'Winnipeg · '+fmt(example.options.date),log:[],cursor:0}
     await activate(t,true)
   }
   if(!active.started){active.started=Date.now();choices=[];await storeActive();renderPlan(active.cursor)}
@@ -258,7 +302,7 @@ function drawTour(){
   bind('complete',()=>advance(true));bind('skip',()=>advance(false))
   bind('backRide',()=>{t.cursor--;const last=t.log.at(-1);if(last&&last.trip===currentRide().trip&&last.dep===currentRide().dep){t.log.pop();if(last.added)t.done=t.done.filter(id=>id!==last.route)}storeActive();drawTour();renderPlan(t.cursor)})
   bind('reroute',()=>planAgain())
-  bind('undo',()=>{const {options,plan,cursor}=t.prev;Object.assign(t,{options,plan,cursor,prev:null});storeActive();renderPlan(Math.min(cursor,plan.rides.length-1));drawTour();note('Vorherige Route wiederhergestellt')})
+  bind('undo',()=>{const {options,plan,cursor}=t.prev;Object.assign(t,{options,plan,cursor,events:t.prev.events||[],prev:null});storeActive();renderPlan(Math.min(cursor,plan.rides.length-1));drawTour();note('Vorherige Route wiederhergestellt')})
   bind('end',()=>{t.ended=Date.now();storeActive();drawTour()})
   bind('resume',()=>{delete t.ended;storeActive();drawTour()})
   bind('replay',()=>{const path=t.log.length?t.log:t.plan.rides;showMap(path,0,i=>focusRide(Math.min(i,t.plan.rides.length-1)),openLive);$('whole').disabled=false;$('whole').click();$('playback').click();reveal()})
@@ -272,9 +316,12 @@ function advance(confirm){
   if(confirm){
     const added=!t.done.includes(r.route)
     if(added)t.done.push(r.route)
-    t.log.push({...r,added})
+    const live=prediction?.ride===r&&Date.now()-prediction.time<90000?prediction.delay:null
+    t.log.push({...r,added,confirmedAt:Date.now(),...(live!=null?{delayMin:live}:{})})
+    t.prev=null
     note(added?'Linie '+r.line+' abgehakt':'Fahrt bestätigt · Linie schon gezählt')
   }
+  if(!confirm)return planAgain(r)
   t.cursor++
   storeActive();drawTour();renderPlan(Math.min(t.cursor,t.plan.rides.length-1))
   if(confirm&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&!document.body.classList.contains('less')){
@@ -282,7 +329,7 @@ function advance(confirm){
     check?.animate([{transform:'scale(.94)'},{transform:'scale(1.07)',offset:.55},{transform:'scale(1)'}],{duration:250,easing:'cubic-bezier(.23,1,.32,1)'})
     $('tour').querySelector('h2')?.animate([{opacity:.35,transform:'translateY(12%)'},{opacity:1,transform:'translateY(0)'}],{duration:200,easing:'cubic-bezier(.23,1,.32,1)'})
   }
-  if(!confirm)planAgain(r)
+
 }
 function planAgain(missed=currentRide()){
   const t=active,o=t.options,deadline=o.start+o.duration
@@ -301,7 +348,7 @@ function planAgain(missed=currentRide()){
       if(t.log.length)start=Math.max(start,t.log.at(-1).arr+v.margin*60)
       if(o.rest&&start>=o.rest[0]&&start<o.rest[1])start=o.rest[1]
       if(!Number.isSafeInteger(start)||start<earliest||start>=deadline-60||v.minutes<0||v.minutes>720||v.margin<0||v.margin>30||!Number.isInteger(v.margin)||!Number.isInteger(v.minutes))return $('problem').textContent='Start nach '+clock(earliest,true)+' und vor '+clock(deadline)+' wählen. Zeitangaben prüfen.'
-      const options={...o,start,from:v.stop.id,done:[...t.done],duration:deadline-start,buffer:v.margin*60,blocked:[...blocked],rest:o.rest&&o.rest[0]>=start?o.rest:null,method:'auto'}
+      const options={...o,reason:v.why,start,from:v.stop.id,done:[...t.done],duration:deadline-start,buffer:v.margin*60,blocked:[...blocked],rest:o.rest&&o.rest[0]>=start?o.rest:null,method:'auto'}
       calculate(options,true)
     }
   }
@@ -312,11 +359,13 @@ function compare(pool,o){
   modal('Neue Route prüfen','<p>Bisher geplant · '+coverage({rides:old},t.done)+' Linien inkl. Fortschritt · Ende '+clock(t.plan.rides.at(-1).arr)+'</p>'+pool.map((r,i)=>'<div class="option"><h3>'+r.coverage+' Linien inkl. Fortschritt · '+clock(r.rides.at(-1).arr)+'</h3><small>'+r.rides.length+' Fahrten · '+r.meters+' m zu Fuß · '+esc(r.method)+'</small>'+rideCard(r.rides[0])+'<button data-choice="'+i+'" class="'+(i===0?'primary':'')+'">Route übernehmen</button></div>').join('')+btn('keep','Bisherige Route behalten'))
   $('keep').onclick=close
   $('content').querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{
-    t.prev={options:t.options,plan:t.plan,cursor:t.cursor}
+    t.prev={options:t.options,plan:t.plan,cursor:t.cursor,events:t.events||[]}
+    t.events=[...(t.events||[]),{kind:o.reason||'move',at:Date.now(),stop:o.from}]
     t.options=o;t.plan=pool[+b.dataset.choice];t.cursor=0;choices=[]
     close();storeActive();renderPlan();drawTour();note('Resttour aktualisiert')
   })
 }
+let prediction
 async function warnCurrent(){
   const r=currentRide(),target=$('alert')
   if(!r||!target||!active.started||active.ended||active.options.alerts===false||page!=='tour')return
@@ -333,6 +382,7 @@ async function warnCurrent(){
     if(!trip){target.textContent='Keine Live-Bestätigung. Angezeigt wird der Fahrplan.';return}
     const a=trip.times.departure
     const late=Math.round((Date.parse(a.estimated||a.scheduled)-Date.parse(a.scheduled))/60000)
+    if(a.estimated&&Number.isFinite(late)&&currentRide()===r)prediction={ride:r,delay:late,time:Date.now()}
     const next=active.plan.rides[active.cursor+1]
     target.textContent=String(trip.cancelled)==='true'?'Fahrt fällt aus. Resttour neu planen.':!a.estimated?'Nur Fahrplanzeit verfügbar.':'Live · '+(late>0?'+':'')+late+' min'+(next&&late*60>next.slack?' · Nächster Umstieg gefährdet.':'')
   }catch{target.textContent='Live nicht erreichbar. Fahrplanzeiten prüfen.'}
@@ -340,7 +390,7 @@ async function warnCurrent(){
 setInterval(()=>{if(!document.hidden&&!dialog.open)warnCurrent()},60000)
 async function openLive(s){
   liveStop=s
-  if(page==='live')refreshLive();else go('live')
+  if(page==='live'){refreshLive();variant(s)}else go('live')
 }
 function nextLive(){
   $('liveNext').innerHTML=(active&&currentRide()?'<h3>Nächster Einstieg</h3>'+rideCard(currentRide())+btn('nxt','Zum Einstieg')+btn('liveConfirm','Fahrt bestätigen'):'')+'<div id="liveBoard"></div>'
@@ -355,9 +405,10 @@ async function refreshLive(){
   if(!s)return
   liveStop=s
   const id=++liveRequest
-  $('liveStop').innerHTML='<div class="between">'+btn('mapStop',esc(s.name),'quiet')+btn('reload',icon('refresh'))+'</div><div class="between"><small>#'+esc(s.id)+'</small>'+btn('useStop','Als Start wählen','quiet')+'</div>'
+  $('liveStop').innerHTML='<div class="between">'+btn('mapStop',esc(s.name),'quiet')+btn('reload',icon('refresh'))+'</div><div class="between"><small>#'+esc(s.id)+'</small>'+btn('useStop','Tourstart','quiet')+btn('useJourney','A nach B','quiet')+'</div>'
   $('reload').ariaLabel='Aktualisieren';$('reload').onclick=refreshLive
   $('mapStop').onclick=()=>{variant(s);reveal()}
+  $('useJourney').onclick=()=>{trips.start(s);go('journey')}
   $('useStop').onclick=()=>{configuration.from=s.id;configLabels();go('plan');variant(s)}
   $('deps').innerHTML='';$('liveInfo').textContent='Abfahrten werden geladen …'
   try{
@@ -365,10 +416,10 @@ async function refreshLive(){
     if(id!==liveRequest)return
     const rows=(j.stopSchedule?.routeSchedules||[]).flatMap(r=>(r.scheduledStops||[]).map(x=>{
       const a=x.times.departure||x.times.arrival,t=a.estimated||a.scheduled
-      return {line:String(r.route.number||r.route.key),head:x.variant?.name||r.route.name,t,scheduled:a.scheduled,late:Math.round((Date.parse(t)-Date.parse(a.scheduled))/60000),cancel:String(x.cancelled)==='true'}
+      return {predicted:!!a.estimated,line:String(r.route.number||r.route.key),head:x.variant?.name||r.route.name,t,scheduled:a.scheduled,late:Math.round((Date.parse(t)-Date.parse(a.scheduled))/60000),cancel:String(x.cancelled)==='true'}
     })).sort((a,b)=>a.t.localeCompare(b.t)).slice(0,16)
-    $('liveInfo').textContent=rows.length?'Live · Stand '+localTime()+' · Winnipeg':'Keine Abfahrten gemeldet.'
-    $('deps').innerHTML=rows.map((r,i)=>'<button class="dep" data-dep="'+i+'">'+tag(r.line)+'<span>'+esc(r.head)+'<small class="'+(r.cancel||r.late>0?'warn':'')+'">'+(r.cancel?'Fällt aus':r.late>0?'+'+r.late+' min':r.late<0?r.late+' min':'Planmäßig')+'</small></span><b>'+esc(r.t.slice(11,16))+'</b></button>').join('')
+    $('liveInfo').textContent=rows.length?(rows.some(x=>x.predicted)?'Live':'Fahrplan')+' · Stand '+localTime()+' · Winnipeg':'Keine Abfahrten gemeldet.'
+    $('deps').innerHTML=rows.map((r,i)=>'<button class="dep" data-dep="'+i+'">'+tag(r.line)+'<span>'+esc(r.head)+'<small class="'+(r.cancel||r.late>0?'warn':'')+'">'+(r.cancel?'Fällt aus':!r.predicted?'Fahrplan':r.late>0?'+'+r.late+' min':r.late<0?r.late+' min':'Planmäßig')+'</small></span><b>'+esc(r.t.slice(11,16))+'</b></button>').join('')
     $('deps').querySelectorAll('button').forEach(b=>b.onclick=()=>{
       const r=rows[b.dataset.dep];variant(s,r.line,seconds(r.scheduled.slice(11,19)));reveal()
     })
@@ -380,15 +431,25 @@ async function refreshLive(){
         $('adapt').onclick=()=>{go('tour');planAgain(next)}
       }
     }
-  }catch{$('liveInfo').textContent='Live-Daten nicht verfügbar. Die Tour nutzt weiterhin Fahrplanzeiten.'}
+  }catch{
+    if(id!==liveRequest)return
+    $('liveInfo').textContent='Live nicht verfügbar. Lade Fahrplan …'
+    const day=today()
+    if(day<$('date').min||day>$('date').max){$('liveInfo').textContent='Kein gültiger Fahrplan für heute.';return}
+    const rows=await job('departures',{date:day,id:s.id,sec:nowSec()}).catch(()=>[])
+    if(id!==liveRequest)return
+    $('liveInfo').textContent='Nur Fahrplan · Stand '+localTime()+(rows.length?'':' · keine Abfahrt in den nächsten 3 Stunden')
+    $('deps').innerHTML=rows.map((r,i)=>'<button class="dep" data-dep="'+i+'">'+tag(r.line)+'<span>'+esc(r.head)+'<small>Fahrplan</small></span><b>'+clock(r.dep)+'</b></button>').join('')
+    $('deps').querySelectorAll('button').forEach(b=>b.onclick=()=>{const r=rows[b.dataset.dep];variant(s,r.line,r.dep,day);reveal()})
+  }
 }
-$('livePick').onclick=()=>pick('live',s=>{openLive(s);variant(s)})
+$('livePick').onclick=()=>pick('live',s=>{openLive(s)})
 $('near').onclick=()=>{
   if(!navigator.geolocation)return note('Standort nicht verfügbar.')
   navigator.geolocation.getCurrentPosition(({coords:p})=>{
     const near=stops.map(s=>({...s,d:Math.hypot((s.lat-p.latitude)*111195,(s.lon-p.longitude)*71600)})).sort((a,b)=>a.d-b.d).slice(0,10)
     modal('Haltestellen in der Nähe','<div class="stoplist">'+near.map((s,i)=>'<button data-near="'+i+'">'+esc(s.name)+'<small>'+Math.round(s.d)+' m Luftlinie</small></button>').join('')+'</div>')
-    $('content').querySelectorAll('button').forEach(b=>b.onclick=()=>{close();openLive(near[b.dataset.near]);variant(near[b.dataset.near])})
+    $('content').querySelectorAll('button').forEach(b=>b.onclick=()=>{close();openLive(near[b.dataset.near])})
   },()=>note('Standort nicht verfügbar. Wähle einen Halt über die Suche.'),{timeout:10000})
 }
 setInterval(()=>{if(page==='live'&&!document.hidden&&!dialog.open)refreshLive()},30000)
@@ -410,7 +471,7 @@ function saves(){
   $('sync').hidden=!account
   $('syncInfo').textContent=account?status:'Gast · nur in diesem Browser. Exportiere ein Backup oder melde dich an.'
   const all=library.list()
-  $('library').innerHTML=all.map((t,i)=>'<div class="option" data-saved="'+i+'"><h3>'+esc(t.name)+'</h3><small>'+fmt(t.options.date)+' · '+t.done.length+' gefahren · '+(t.ended?'Beendet':t.started?'Aktiv':'Geplant')+'</small><div class="actions"><button data-act="open">Öffnen</button><button data-act="name">Name</button><button data-act="file">JSON</button><button data-act="delete">Löschen</button></div></div>').join('')||'<p>Neue Touren werden nach der Berechnung automatisch gespeichert.</p>'
+  $('library').innerHTML=all.map((t,i)=>'<div class="option" data-saved="'+i+'"><h3>'+esc(t.name)+'</h3><small>'+fmt(t.options.date)+(t.kind==='journey'?' · A nach B':' · '+t.done.length+' gefahren · '+(t.ended?'Beendet':t.started?'Aktiv':'Geplant'))+'</small><div class="actions"><button data-act="open">Öffnen</button><button data-act="name">Name</button><button data-act="file">JSON</button><button data-act="delete">Löschen</button></div></div>').join('')||'<p>Neue Touren werden nach der Berechnung automatisch gespeichert.</p>'
   $('library').querySelectorAll('button').forEach(b=>b.onclick=async()=>{
     const t=all[b.closest('[data-saved]').dataset.saved]
     if(b.dataset.act==='file')return download(t)
@@ -422,6 +483,7 @@ function saves(){
       return saves()
     }
     choices=[]
+    if(t.kind==='journey'){check(t);trips.restore(t);go('journey');return}
     if(!t.plan.rides[0].path)t.plan=await job('path',{date:t.options.date,plan:t.plan,options:t.options,verify:true})
     await activate(t);go(t.started?'tour':'plan')
   })
@@ -436,6 +498,7 @@ $('file').onchange=async()=>{
     if(!t.schema&&t.itinerary&&t.options)Object.assign(t,{schema:5,name:'Import 4.0',plan:t.itinerary,done:[],cursor:0,log:[]})
     t.id=crypto.randomUUID();check(t)
     if(!Array.isArray(t.log)||!Number.isInteger(t.cursor)||t.cursor<0||t.cursor>t.plan.rides.length)throw Error()
+    if(t.kind==='journey'){await library.save(t);saves();note('Verbindung importiert. Beim Öffnen wird neu gesucht.');return}
     t.prev=null
     if(t.initial&&(!Number.isFinite(t.initial.start)||!Array.isArray(t.initial.required)||!Array.isArray(t.initial.excluded)))throw Error()
     await load(t.options.date)
@@ -460,7 +523,7 @@ async function changeAccount(id){
       await activate(saved)
     }catch{renderPlan(85);note('Gespeicherte Tour bitte in der Bibliothek prüfen.')}
   }else renderPlan(85)
-  if(page==='tour')drawTour();if(page==='live')nextLive();saves()
+  trips.init();if(page==='tour')drawTour();if(page==='live')nextLive();saves()
 }
 function accountDialog(){
   if(account){
@@ -496,20 +559,29 @@ function accountDialog(){
   }
 }
 $('profile').onclick=accountDialog
-$('about').onclick=()=>modal('Daten & Datenschutz','<p>Linienjagd 5.0 · Winnipeg Transit, GTFS vom 14.12.2026. Fahrplanzeiten können abweichen. Ohne On-Request 101–112. Die Suche liefert überprüfte Vorschläge, keine Garantie für das Optimum.</p><p>Standort nur auf Anfrage für eine lokale Entfernungsschätzung. Live-Abfragen senden die Haltenummer an Winnipeg Transit. Straßenkarten laden sichtbare Kacheln von OpenStreetMap.</p><p>Gasttouren liegen auf diesem Gerät. Kontotouren und der Fahrtenverlauf werden auf Cloudflare gespeichert. Sitzungen laufen nach 30 Tagen ab. Export und Löschen sind unter Gespeichert und Konto möglich.</p><a href="/LICENCE.txt">PDDL 1.0</a> · <a href="/THIRD_PARTY_NOTICES.md">Weitere Lizenzen</a>')
+$('about').onclick=()=>modal('Daten & Datenschutz','<p>Linienjagd · Winnipeg First 4.1 · Winnipeg Transit, GTFS vom 14.12.2026. Fahrplanzeiten können abweichen. Ohne On-Request 101–112. Die Suche liefert überprüfte Vorschläge, keine Garantie für das Optimum.</p><p>Standort nur auf Anfrage für eine lokale Entfernungsschätzung. Adresssuchen gehen an Open Data Winnipeg. Routenpunkte werden bei aktivem Straßenrouting an den Routingdienst gesendet. Live-Abfragen senden die Haltenummer an Winnipeg Transit. Straßenkarten laden sichtbare Kacheln von OpenStreetMap.</p><p>Gasttouren liegen auf diesem Gerät. Kontotouren und der Fahrtenverlauf werden auf Cloudflare gespeichert. Sitzungen laufen nach 30 Tagen ab. Export und Löschen sind unter Gespeichert und Konto möglich.</p><a href="/LICENCE.txt">PDDL 1.0</a> · <a href="/THIRD_PARTY_NOTICES.md">Weitere Lizenzen</a>')
 function go(k){
   if(!keys.includes(k))k='plan'
-  if(!booted&&!view)return
+  if(!booted){location.hash=k;return}
+  if(dialog.open&&onCancel){onCancel();close()}
+  variantId++
+  if(k!=='journey')trips.leave()
   page=k
+  document.body.dataset.page=k
+  $('analysis').hidden=k!=='stats'
+  $('jResult').hidden=k!=='journey'
+  $('overview').hidden=$('itinerary').hidden=['journey','stats'].includes(k)
   for(const key of keys)$(key).hidden=k!==key
   document.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.page===k)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})
   $('title').textContent=names[keys.indexOf(k)]
   if(location.hash!=='#'+k)history.pushState(null,'','#'+k)
+  if(k==='journey')trips.show()
+  else if(view)focusRide(k==='tour'&&currentRide()?active.cursor:selected,false)
   if(k==='tour')drawTour()
   if(k==='live'){nextLive();refreshLive()}
   else liveRequest++
   if(k==='saves'){saves();if(account)library.sync().then(saves)}
-  if((k==='plan'||k==='tour')&&view)focusRide(k==='tour'&&currentRide()?active.cursor:selected,false)
+  if(k==='live'&&liveStop)variant(liveStop)
   window.scrollTo(0,0)
 }
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page))
@@ -518,6 +590,7 @@ window.ononline=()=>library.sync()
 async function init(){
   const initialPage=location.hash.slice(1)
   const sample=await fetch('/example.json').then(r=>r.json())
+  sample.options.network=version
   example={...sample,schema:5,done:[],name:'Beispieltour',log:[],cursor:0}
   view=example;renderPlan(85)
   try{manual=JSON.parse(localStorage.lj5manual||'[]')}catch{}
