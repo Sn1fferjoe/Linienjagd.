@@ -1,0 +1,50 @@
+/* Local place search and pedestrian directions */
+.placeLink,.placeSearch,.placeActions button,#geoPanel button,button.walkText{
+  border:var(--rim);background:var(--glass),#101827b3;box-shadow:var(--depth)}
+.placeLink{width:100%;padding:12px;justify-content:flex-start;margin-bottom:17px;border-radius:14px;text-align:left;color:var(--mint)}
+.placeLink svg:last-child,button.walkText svg:last-child{margin-left:auto;width:16px}
+dialog:has(#placeQuery){width:min(520px,95vw);overflow:hidden;padding:0 18px 14px;
+  background:linear-gradient(145deg,#1a2835ee,#101722f5 65%);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border:var(--rim);box-shadow:0 30px 75px #02071182}
+dialog:has(#placeQuery) .dialoghead{background:none;position:static}
+dialog:has(#placeQuery) #content{max-height:calc(84dvh - 80px);gap:10px}
+.placeSearch{display:flex;align-items:center;gap:8px;padding:0 12px;min-height:50px;border-radius:15px;color:var(--mint);background:#07121d99}
+.placeSearch:focus-within{border-color:#57d5b6;box-shadow:0 0 0 3px #67f5c617}
+.placeSearch input{font-size:16px;background:none;border:0;padding:0;outline:none;color:var(--text)}
+.placeSearch input::placeholder{color:#acb8c8;font-weight:500}
+.placeActions,.geoControls{display:flex;gap:9px;flex-wrap:wrap}
+.placeActions button,.geoControls button{color:#c4defe;flex:auto;min-height:44px;border-radius:13px;padding:0 10px;font-size:13px}
+.placeActions svg,.geoControls svg{color:#74b2ff}
+.placeActions button:last-child:not(:first-child) svg{color:var(--mint)}
+#address{color:var(--mint);min-height:44px;padding:6px 10px}
+#placeHits{overflow:auto;overscroll-behavior:contain;min-height:40px;scrollbar-width:thin;scroll-padding:8px;max-height:50dvh}
+#searchMessage:empty,#accuracy:empty{display:none}
+.credit{font-size:11px;text-align:center}
+.groupTitle{display:flex;justify-content:space-between;align-items:center;min-height:36px;padding:5px 4px;color:var(--sub);font-weight:700;font-size:13px}
+.groupTitle .quiet{font-size:13px;min-height:34px}
+.placeRow{display:flex;align-items:center;border-bottom:1px solid #e1eaff12;gap:2px}
+.placeRow:last-child{border-bottom:none}
+.placeRow button{border:0;background:none}
+.placeRow .placeChoice{flex:1;justify-content:flex-start;gap:13px;text-align:left;padding:11px 5px}
+.placeChoice i{display:grid;place-items:center;flex:none;width:36px;height:36px;color:var(--mint);border-radius:12px;background:#54e1b913}
+.placeChoice span{min-width:0;overflow-wrap:anywhere}
+.placeChoice b{font-size:15px;display:block}
+.placeChoice small{margin-top:3px;font-size:12px}
+.placeRow .fav{width:44px;flex:none;color:#8c9db1}
+.placeRow .fav[aria-pressed=true]{color:#ffd086}
+.fav[aria-pressed=true] svg{fill:currentColor}
+#geoPanel{padding:12px 0 0}
+#geoPanel .geoControls{justify-content:flex-start}
+#geoPanel button{flex:none}
+#geoPanel #track[aria-pressed=true]{color:#d4e9ff;border-color:#609af093;background:#26508a5c}
+#accuracy{margin-top:8px}
+button.walkText{width:100%;text-align:left;justify-content:flex-start;gap:12px;padding:11px 14px;margin:8px 0;color:var(--mint);border-radius:14px}
+button.walkText small{margin-top:3px;font-size:12px}
+@media(hover:hover){.placeRow button:hover,#geoPanel button:hover,button.walkText:hover,.placeLink:hover{background:#30425a77}}
+@media(max-width:699px){dialog:has(#placeQuery){padding-inline:13px}.placeChoice b{font-size:14px}
+  .placeSearch input{font-size:16px}#geoPanel button{flex:auto}.placeRow .placeChoice{gap:9px}.points button{min-height:70px}}
+@media(prefers-reduced-transparency:reduce){dialog:has(#placeQuery){background:#131923}}
+@media(prefers-reduced-motion:no-preference){.fav[aria-pressed=true] svg{animation:saveStar .24s var(--ease-out)}@keyframes saveStar{from{transform:scale(.8)}65%{transform:scale(1.14)}}}
+
+
+.journeyTip{font-size:14px;line-height:1.5;color:#bccbdb}
+.placeSearch input{flex:1;width:0}

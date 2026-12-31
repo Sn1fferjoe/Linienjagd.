@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Linienjagd 5.0.3 Beta · Winnipeg</title>
+<meta name="theme-color" content="#0c1017">
+<link rel="stylesheet" href="/font.css"><link rel="stylesheet" href="/leaflet.css"><link rel="stylesheet" href="/ui.css">
+<link rel="modulepreload" href="/app.mjs">
+<script src="/leaflet.js" defer></script><script src="/start.mjs" type="module"></script>
+<link rel="stylesheet" href="/dashboard.css">
+<link rel="stylesheet" href="/smart.css">
+<link rel="stylesheet" href="/flow.css">
+<link rel="stylesheet" href="/assist.css">
+</head>
+<body>
+<header><div class="bar">
+<a href="#plan" class="brand"><i data-i="logo"></i>linienjagd<small class="beta5">Beta</small></a>
+<nav aria-label="Bereich" id="rail">
+<button id="expand" aria-label="Navigation erweitern" aria-expanded="false"><i data-i="panel"></i><span>Menü</span></button>
+<button data-page="network" aria-label="Netzkarte" title="Netzkarte"><i data-i="net"></i><span>Netz</span></button>
+<button data-page="plan"  aria-current="page" aria-label="Tour planen" title="Planer"><i data-i="road"></i><span>Planer</span></button>
+<button data-page="journey" aria-label="Von A nach B" title="A nach B"><i data-i="sign"></i><span>A nach B</span></button>
+<button data-page="live" aria-label="Live-Abfahrten" title="Live"><i data-i="signal"></i><span>Live</span></button>
+<button data-page="tour" aria-label="Challenge" title="Challenge"><i data-i="flag"></i><span>Challenge</span></button>
+<button data-page="stats" aria-label="Statistik" title="Statistik"><i data-i="chart"></i><span>Statistik</span></button>
+<button data-page="saves" aria-label="Gespeichert" title="Gespeichert"><i data-i="bookmark"></i><span>Archiv</span></button>
+</nav>
+<div id="tabs43"><button data-page="network"><i data-i="net"></i>Netzkarte</button><button data-page="journey"><i data-i="sign"></i>A nach B</button><button data-page="live"><i data-i="signal"></i>Live</button></div>
+<div class="controls5"><button id="ask" aria-label="Linienjagd Assist"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M10 2Q11 11 20 12Q11 13 10 22Q9 13 0 12Q9 11 10 2M19 0Q19 5 24 5Q19 6 19 10Q18 6 14 5Q18 5 19 0"/></svg><span>Assist</span></button><button id="profile"  class="quiet"><i data-i="user"></i><span id="user">Gast</span></button></div>
+</div></header>
+<main>
+<div class="heading"><h1 id="title">Tour planen</h1><div class="place"><i data-i="pin"></i>Winnipeg <span id="local"></span></div></div>
+<div id="layout">
+<aside>
+<section id="network" hidden>
+<div class="between"><h2>Linien</h2><small id="netCount"></small></div>
+<div class="netField"><i data-i="search"></i><input type="search" id="netSearch" placeholder="Linie oder Name" aria-label="Linie suchen"></div>
+<div class="switch" id="netSets"><button data-set="main">Hauptnetz</button><button data-set="all">Alle</button><button data-set="none">Keine</button></div>
+<div id="netList"></div>
+<button id="netPlace"><i data-i="pin"></i>Ort suchen</button>
+</section>
+<section id="plan">
+<button type="button" class="placeLink" id="findPlace"><i data-i="search"></i> Geschäft oder Adresse suchen<i data-i="chevron"></i></button>
+<form id="setup">
+<div class="pair"><label>Fahrtag<input id="date" type="date" required min="2026-12-13" max="2027-04-10" value="2026-12-29"></label><label>Startzeit<input id="start" type="time" value="06:00" required></label></div>
+<div class="points">
+<button type="button" data-pick="from"><i class="dot"></i><span><small>Starthaltestelle</small><b id="from">Unicity Hub · #20245</b></span><i data-i="chevron"></i></button>
+<button type="button" data-pick="to"><i class="dot end"></i><span><small>Zielhaltestelle</small><b id="to">Beliebig</b></span><i data-i="chevron"></i></button>
+</div>
+<label>Optimierungsziel<select id="goal"><option value="coverage">Möglichst viele Linien</option><option value="fast">Frühestes Ende</option><option value="walk">Kürzeste Fußwege</option><option value="safe">Mehr Umstiegsreserve</option><option value="balanced">Ausgewogen</option></select></label>
+<div class="pair"><label>Zeitfenster<select id="hours"><option value="1">1 Stunde</option><option value="2">2 Stunden</option><option value="4">4 Stunden</option><option value="6">6 Stunden</option><option value="8">8 Stunden</option><option value="12">12 Stunden</option><option value="16">16 Stunden</option><option value="18" selected>18 Stunden</option><option value="24">24 Stunden</option><option value="36">36 Stunden</option><option value="48">48 Stunden</option></select></label>
+<label>Umstiegspuffer<select id="buffer"></select></label></div>
+<label>Fußwege<select id="walk"><option value="none">Nur am selben Halt</option><option value="published">Nur veröffentlichte Wege</option><option value="estimate" selected>Geschätzte Wege erlauben</option></select></label>
+<p id="walkHint" class="tip">Geschätzte Wege berücksichtigen keine Hindernisse. Prüfe die Übergänge vor Ort.</p>
+<button type="button" id="filters" class="rowbtn"><i data-i="bus"></i><b id="lineCount">Linien auswählen</b><i data-i="chevron"></i></button>
+<details id="advanced"><summary><i data-i="sliders"></i>Weitere Optionen<i data-i="chevron"></i></summary>
+<div class="fields">
+<label>Suchverfahren<select id="method"><option value="auto">Alle vergleichen</option><option value="E0">E0 · Referenz</option><option value="E1">E1 · Vielfalt</option><option value="E2">E2 · Nachsuche</option></select></label>
+<div class="pair"><label>Suchbudget<select id="budget"><option>4</option><option selected>8</option><option>16</option><option>30</option><option>60</option></select><small>Sekunden</small></label>
+<label>Suchbreite<select id="width"><option>2</option><option selected>4</option><option>8</option></select><small>Zustände bei E1/E2</small></label></div>
+<div class="pair"><label>Tempo (km/h)<input id="speed" type="number" value="4" min="2" max="6" step="0.5" required></label><label>Max. je Weg (m)<input type="number" id="limit" value="400" min="50" max="1500" step="50" required></label></div>
+<label>Mindestfahrzeit je Fahrt (Min.)<input id="minRide" type="number" min="0" max="60" value="0" required></label>
+<button type="button" class="rowbtn" data-pick="hub">Umstieg bevorzugen <b id="hub">Egal</b><i data-i="chevron"></i></button>
+<div class="pair"><label>Pause ab<input type="time" id="breakAt" value="12:00"></label><label>Pause (Min.)<input type="number" id="breakFor" value="0" min="0" max="720" required></label></div>
+<p class="tip">Bei gleicher Linienzahl entscheidet dein Optimierungsziel. Die Pause beginnt zur nächsten ausgewählten Uhrzeit.</p>
+</div></details>
+<label class="check">Live-Hinweise · Haltenummern senden<input type="checkbox" id="alerts"></label>
+<button class="primary" id="go" disabled>Tour berechnen <i data-i="arrow"></i></button>
+<p class="tip" id="status" role="status">Fahrplan wird geladen …</p>
+</form>
+<details id="lab"><summary><i data-i="lab"></i>Suchlabor<i data-i="chevron"></i></summary><small id="labText">Wähle „Alle vergleichen“ und berechne eine Tour, um die Suchverfahren zu vergleichen.</small><div id="labRuns"></div></details>
+</section>
+<section id="journey" hidden>
+<form id="finder">
+<button type="button" id="hereRoute"><i data-i="locate"></i>Jetzt von hier starten</button>
+<div class="points" id="jPoints"></div>
+<div class="between"><button type="button" id="addVia" class="quiet"><i data-i="plus"></i>Zwischenhalt</button><button type="button" id="swap" class="quiet"><i data-i="swap"></i>Tauschen</button></div>
+<label class="check" id="orderLabel" hidden>Reihenfolge optimieren<input type="checkbox" id="reorder"></label>
+<div class="switch" id="timing"><button type="button" data-time="now">Jetzt</button><button type="button" data-time="depart" aria-pressed="true">Abfahrt</button><button type="button" data-time="arrive">Ankunft bis</button></div>
+<div class="pair" id="jTime"><label>Fahrtag<input id="jDate" type="date" min="2026-12-13" max="2027-04-10" required></label><label>Winnipeg<input id="jClock" type="time" required></label></div>
+<label>Sortieren nach<select id="jGoal"><option value="balanced">Ausgewogen</option><option value="fast">Zeit</option><option value="few">Wenig Umstiege</option><option value="walk">Kurze Fußwege</option><option value="safe">Mehr Reserve</option></select></label>
+<div class="pair"><label>Max. Umstiege<select id="changes"><option>0</option><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></label><label>Puffer (Min.)<input id="jBuffer" type="number" value="3" min="0" max="30" required></label></div>
+<details><summary><i data-i="sliders"></i>Fußwege &amp; Komfort<i data-i="chevron"></i></summary>
+<div class="fields">
+<div class="pair"><label>Max. je Weg (m)<input id="jWalk" type="number" value="800" min="0" max="1500" required></label><label>Tempo (km/h)<input id="jSpeed" type="number" value="4" min="2" max="6" step=".5" required></label></div>
+<label class="check">Nur rollstuhlgerechte Busse<input type="checkbox" id="accessible"></label>
+<small>Nur Fahrzeugdaten. Die Zugänglichkeit der Halte und Wege ist unbekannt.</small>
+<label class="check">Live-Hinweise · Haltenummern senden<input type="checkbox" id="jLive"></label>
+</div></details>
+<label class="check">Geschätzte Fußwege erlauben<input type="checkbox" id="estimates"></label>
+<button class="primary" id="findRoute">Verbindungen suchen<i data-i="arrow"></i></button>
+<div id="jMotion" hidden></div><p id="jStatus" role="status" class="tip"></p>
+</form>
+<div id="jOptions"></div>
+</section>
+<section id="stats" hidden></section>
+<section id="tour" hidden></section>
+<section id="live" hidden>
+<h2>Abfahrten</h2>
+<div class="actions"><button id="livePick"><i data-i="search"></i>Halt suchen</button><button id="near"><i data-i="near"></i>In der Nähe</button></div>
+<div id="liveStop"></div><p id="liveInfo" role="status" class="tip"></p>
+<div id="deps"></div><div id="liveNext"></div>
+</section>
+<section id="saves" hidden>
+<h2>Meine Touren</h2>
+<p id="syncInfo" class="tip"></p><div class="actions"><button id="import"><i data-i="upload"></i>Import</button><button id="sync"><i data-i="refresh"></i>Abgleichen</button></div>
+<input type="file" id="file" accept="application/json,.json" hidden>
+<div id="library"></div></section>
+</aside>
+<div id="results">
+<div id="frame">
+<button id="netTheme" hidden></button>
+<div id="mapChoice" hidden></div>
+<div id="map" aria-label="Karte der ausgewählten Fahrt"></div>
+<div class="maphead"><div class="modes"><button id="segment" aria-pressed="true">Etappe</button><button id="whole" aria-pressed="false">Tour</button></div>
+<button id="style"><i data-i="layers"></i>Kartenstil</button></div>
+<div id="maptools"><button id="locateMap" aria-label="Meinen Standort anzeigen"><i data-i="locate"></i></button><button id="fit" aria-label="Karte zentrieren"><i data-i="near"></i></button><button id="zoomIn" aria-label="Vergrößern">+</button><button id="zoomOut" aria-label="Verkleinern">−</button></div>
+<div class="mapfoot"><div id="mapInfo"></div><div class="actions"><button id="prev" aria-label="Vorherige Fahrt"><i data-i="left"></i></button><button id="next" aria-label="Nächste Fahrt"><i data-i="chevron"></i></button></div></div>
+<div id="mapmenu" hidden></div>
+</div>
+<div id="mapNotice" role="status" hidden></div><div id="geoPanel" hidden></div>
+<div id="details"></div>
+<div id="jResult" hidden></div>
+<div id="analysis" hidden></div>
+<div id="overview"></div>
+<div id="itinerary"></div>
+</div></div>
+<footer><span>Winnipeg Transit · Fahrplan 13.12.2026 – 10.04.2027 · PDDL 1.0</span><a href="/info">Datenschutz · Nutzung</a><button id="about">Datenquellen</button><a href="https://github.com/Sn1fferjoe/Linienjagd./issues" target="_blank" rel="noopener">Feedback auf GitHub</a></footer>
+</main>
+<dialog id="dialog" aria-labelledby="dtitle"><div class="dialoghead"><h2 id="dtitle"></h2><button class="quiet" id="close" aria-label="Schließen"><i data-i="close"></i></button></div><div id="content"></div></dialog>
+<div id="opening" role="status"><b>Linienjagd</b><small>Winnipeg · Karte wird vorbereitet …</small><a href="" class="loadAgain">Erneut laden</a></div><div role="status" id="toast"></div>
+</body></html>

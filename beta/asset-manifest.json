@@ -1,0 +1,206 @@
+{
+  "/LICENCE.txt": {
+    "size": 15573,
+    "hash": "315cac4109bbe9540d71dc26d5d44d4a"
+  },
+  "/THIRD_PARTY_NOTICES.md": {
+    "size": 7989,
+    "hash": "7969f05aeeae230ed964ba22ca630385"
+  },
+  "/analytics.mjs": {
+    "size": 11071,
+    "hash": "fffcff04d4c0e6a47773bae156002038"
+  },
+  "/app.mjs": {
+    "size": 51444,
+    "hash": "5ba9047abcdbe219701561b6145c9748"
+  },
+  "/assist.css": {
+    "size": 2891,
+    "hash": "6250e5cffea164a96e02774fa26c400e"
+  },
+  "/assistant.mjs": {
+    "size": 8932,
+    "hash": "3efd468308575febfd26f53aba433b68"
+  },
+  "/atlas.json": {
+    "size": 627069,
+    "hash": "6cf3f7a49c04c2eb8994ef26fc2a9c73"
+  },
+  "/atlas.mjs": {
+    "size": 6465,
+    "hash": "78103fdacf384e28f5e17c12217d1cfd"
+  },
+  "/connections.mjs": {
+    "size": 21866,
+    "hash": "ee93db6215cb6571e7a6d24355015a49"
+  },
+  "/dashboard.css": {
+    "size": 7447,
+    "hash": "76bf97b1f4899f3aec99ccd566316d3b"
+  },
+  "/example.json": {
+    "size": 268697,
+    "hash": "bab570933c96cb8ddcbe3dd4370474f8"
+  },
+  "/flow.css": {
+    "size": 11434,
+    "hash": "bf9e3774bb7f469a540de2a8f6a8bcb9"
+  },
+  "/font.css": {
+    "size": 31590,
+    "hash": "0f52b28ae3294ef107fd065b102f6d52"
+  },
+  "/gtfs-00.bin": {
+    "size": 1500000,
+    "hash": "1155a4e2392b1695e366eec1ed4e09c3"
+  },
+  "/gtfs-01.bin": {
+    "size": 1500000,
+    "hash": "4d1b0312c7cc912e58a64504c2de1d16"
+  },
+  "/gtfs-02.bin": {
+    "size": 1458749,
+    "hash": "e17d60fe0180428364eb46ac7780fd7d"
+  },
+  "/guidance.mjs": {
+    "size": 3208,
+    "hash": "b4d0326550a0ed525a9877621d8aefdc"
+  },
+  "/icons.mjs": {
+    "size": 2912,
+    "hash": "154c83e59d9142993784918f6d7b1aaf"
+  },
+  "/index.html": {
+    "size": 12430,
+    "hash": "3a977bd9181fdf24fa19f35f6b325bee"
+  },
+  "/info.html": {
+    "size": 5422,
+    "hash": "af16c24e41139b12cc43a1c721bc5658"
+  },
+  "/intent.mjs": {
+    "size": 3888,
+    "hash": "d78d71eb1dd5b521fbfc294d57e6303a"
+  },
+  "/journey.mjs": {
+    "size": 10438,
+    "hash": "aa0d5186d58eea3d4db5208fea34c3f9"
+  },
+  "/jszip.min.js": {
+    "size": 97630,
+    "hash": "0abc838a1a3019cd30c02db25051dcd4"
+  },
+  "/leaflet.css": {
+    "size": 14806,
+    "hash": "7b827ae5c7d29692de381b8d5da6f676"
+  },
+  "/leaflet.js": {
+    "size": 147552,
+    "hash": "9942031cbc801b5c47674372f77dee73"
+  },
+  "/location.mjs": {
+    "size": 3303,
+    "hash": "5407afc2d0d6a83f4a1f93e2bd34950a"
+  },
+  "/map.mjs": {
+    "size": 14893,
+    "hash": "cb71697c53363273951f0fd4536c9610"
+  },
+  "/motion.mjs": {
+    "size": 947,
+    "hash": "8ebeba83780e22f610eb27f31f8f4d3e"
+  },
+  "/optimize.mjs": {
+    "size": 4422,
+    "hash": "870cf10cb48044ac1537183eb1b8d415"
+  },
+  "/places.json": {
+    "size": 698184,
+    "hash": "d057a390296a940a42886ac5aeb0e02b"
+  },
+  "/places.mjs": {
+    "size": 10087,
+    "hash": "4b933de3c2a9c954e2c6029392790b58"
+  },
+  "/planner.mjs": {
+    "size": 4819,
+    "hash": "f487b248ba8917bb0b007fbd95f4218e"
+  },
+  "/smart.css": {
+    "size": 3879,
+    "hash": "9983137851a5b95b4fa88921c64885ae"
+  },
+  "/start.mjs": {
+    "size": 543,
+    "hash": "624ea13e7c2aee3bdc2423ae4eaf57e5"
+  },
+  "/storage.mjs": {
+    "size": 7754,
+    "hash": "edb014e331958c71ead3b4d1f37713f0"
+  },
+  "/street.mjs": {
+    "size": 2332,
+    "hash": "5181105cfe8e024c245d54c22d6f89ea"
+  },
+  "/sw.js": {
+    "size": 1855,
+    "hash": "266a7ae67e0c2a11d8880f4456b3ca34"
+  },
+  "/ui.css": {
+    "size": 14816,
+    "hash": "52f37abb13d78bf726a6c5350a2e9ddc"
+  },
+  "/v3/gtfs.mjs": {
+    "size": 13986,
+    "hash": "9692889dd824ebebba8a976d38a99c9e"
+  },
+  "/v3/search.mjs": {
+    "size": 8832,
+    "hash": "fc686264f1c00d49d9122ff8a1ddb92a"
+  },
+  "/v4/core/request.mjs": {
+    "size": 3180,
+    "hash": "c23a0ccf54831219775dc466d67bed68"
+  },
+  "/v4/engine/frontier.mjs": {
+    "size": 1131,
+    "hash": "ad4721859a7642ddb294e20e64d4f9ac"
+  },
+  "/v4/engine/index.mjs": {
+    "size": 2029,
+    "hash": "fda899bf75a7a9aa7bfbe07814d4fde5"
+  },
+  "/v4/engine/repair.mjs": {
+    "size": 927,
+    "hash": "19bedbecc93fe2d8bb739b688ddf22e2"
+  },
+  "/v4/engine/replay.mjs": {
+    "size": 5052,
+    "hash": "6a3ae20b88943b95c016d46bdc201beb"
+  },
+  "/v4/engine/scan.mjs": {
+    "size": 11058,
+    "hash": "64cc279c2621f9494d00cc180b38a4ff"
+  },
+  "/v4/engine/transfers.mjs": {
+    "size": 2566,
+    "hash": "2f4a8fb31b2ee9aabd540ee11b06fb33"
+  },
+  "/v4/worker/shapes.mjs": {
+    "size": 2020,
+    "hash": "c3e7403eac006ac4c18ce22c0913cf78"
+  },
+  "/walk-0.bin": {
+    "size": 1000000,
+    "hash": "bac85fcfd79a4e0458fb87e74846a591"
+  },
+  "/walk-1.bin": {
+    "size": 785445,
+    "hash": "b9f7c6ba4643d261a9d3bb5a72b7cee1"
+  },
+  "/walking.mjs": {
+    "size": 5773,
+    "hash": "4698c98f722f7bd25086a292bbb9505f"
+  }
+}

@@ -1,0 +1,40 @@
+.controls5{display:flex;align-items:center;gap:9px}
+#ask{border-radius:24px;color:var(--mint);background:color-mix(in srgb,var(--mint) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--mint) 33%,transparent);padding:0 15px;min-height:42px}
+#ask svg{width:19px;height:19px}
+#assist,#proposal{display:grid;gap:13px;min-width:0}
+#assist textarea{width:100%;resize:vertical;padding:13px;font:inherit;font-size:16px;background:var(--card);border:1px solid var(--edge);color:var(--text);border-radius:14px}
+#assist .check{justify-content:flex-start}
+#assist small{font-size:13px;line-height:1.55}
+#assist a,footer a{color:var(--mint)}
+.aChips{display:flex;gap:7px;flex-wrap:wrap}
+.aChips button{min-height:34px;text-align:left;font-size:12px;padding:7px 10px;border-radius:12px;background:var(--card);color:var(--text)}
+#assist :empty:is(p,div){display:none}
+#reply{font-size:14px;color:var(--mint);margin:0}
+#proposal{padding:13px;border:1px solid var(--edge);border-radius:15px}
+#proposal select{width:100%;max-width:100%;text-overflow:ellipsis}
+#proposal label,#assist>*{min-width:0}
+#assist button:disabled{opacity:.6}
+@media(max-width:960px){#tabs43{display:none}}
+@media(max-width:510px){#ask{padding:0 11px}#profile span{display:none}.controls5{gap:5px}.brand{font-size:19px;gap:4px}.brand svg{width:23px}}
+@media(max-width:360px){#ask span{display:none}}
+.beta5{font:700 10px/1.4 Manrope,sans-serif;color:var(--mint);border:1px solid var(--edge);letter-spacing:.04em;padding:2px 6px;border-radius:7px}
+@media(max-width:460px){.beta5{display:none}}
+@media(max-width:1100px){footer{flex-wrap:wrap}}
+/* The same scale is used for all candidate searches. */
+#labRuns{display:grid;gap:14px;margin-block:12px;font-variant-numeric:tabular-nums}
+#labRuns .runRow{display:grid;grid-template-columns:32px 1fr 62px;align-items:center;gap:10px;font-size:13px}
+.runRow small{text-align:right}
+.runTrack{height:6px;border-radius:4px;margin-top:6px;background:var(--edge);overflow:hidden}
+.runTrack i{display:block;height:100%;background:var(--mint);transform:scaleX(var(--ratio));transform-origin:left}
+#alert button{display:block;margin-top:8px;color:var(--mint)}
+.points b:is(#from,#to){white-space:normal;line-height:1.35;text-align:left;overflow-wrap:anywhere}
+#legs>.leg{content-visibility:auto;contain-intrinsic-size:auto 100px}
+#assist select,.points button{min-height:46px}
+:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+  .runTrack i{animation:compareRun 260ms cubic-bezier(.2,.75,.35,1)}
+  #proposal:not(:empty){animation:enterProposal 155ms ease-out}
+  @keyframes compareRun{from{transform:scaleX(0)}}
+  @keyframes enterProposal{from{opacity:0;transform:translateY(4px)}}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

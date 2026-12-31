@@ -1,0 +1,15 @@
+{
+  "main_module":"worker.mjs",
+  "compatibility_date":"2026-12-29",
+  "assets":{"jwt":"REPLACE_WITH_ASSET_COMPLETION_JWT","config":{"run_worker_first":true,"html_handling":"auto-trailing-slash"}},
+  "bindings":[
+    {"name":"DB","type":"d1","id":"REPLACE_WITH_DATABASE_ID"},
+    {"name":"LIVE","type":"service","service":"linienjagd-live"},
+    {"name":"ASSETS","type":"assets"},
+    {"name":"AI","type":"ai"},
+    {"name":"AUTH","type":"ratelimit","namespace_id":"5031","simple":{"limit":6,"period":60}},
+    {"name":"AIRATE","type":"ratelimit","namespace_id":"5032","simple":{"limit":4,"period":60}},
+    {"name":"RATE","type":"ratelimit","namespace_id":"5033","simple":{"limit":120,"period":60}}
+  ],
+  "observability":{"enabled":false}
+}
