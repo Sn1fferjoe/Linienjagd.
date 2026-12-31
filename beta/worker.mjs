@@ -128,7 +128,7 @@ export default {
           if(!await q('SELECT id FROM assist_sessions WHERE id=? AND expires>?',name,now).first())return json({},401)
           const text=await request.text()
           if(privateInput(text))return json({},422)
-          return agent?await agent(name,text):proposalStream(text,env)
+          return typeof agent==='function'?await agent(name,text):proposalStream(text,env)
         }catch{return json({},503)}
       }
       if(p==='/api/ai'){

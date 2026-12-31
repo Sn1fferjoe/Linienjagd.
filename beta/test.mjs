@@ -96,7 +96,7 @@ assert.equal(db.prepare('SELECT count(*) n FROM preferences').get().n,0)
 assert.equal((await call('assist/session','POST')).status,403)
 const consent51={'X-LJ-Consent':'interpret'}
 const sid51=(await (await call('assist/session','POST',undefined,'',consent51)).json()).id
-const stream51=(id,text,headers=consent51)=>worker.fetch(new Request(origin+'/agents/assist/'+id,{method:'POST',body:text,headers:{Origin:origin,'X-LJ':'5','Content-Length':Buffer.byteLength(text),...headers}}),env)
+const stream51=(id,text,headers=consent51)=>worker.fetch(new Request(origin+'/agents/assist/'+id,{method:'POST',body:text,headers:{Origin:origin,'X-LJ':'5','Content-Length':Buffer.byteLength(text),...headers}}),env,{waitUntil(){}})
 env.AI.run=async()=>({response:'{"action":"map"}'})
 assert.equal((await stream51(sid51,'map',{})).status,403)
 assert.equal((await stream51('b'.repeat(48),'map')).status,401)
