@@ -38,3 +38,26 @@
   @keyframes enterProposal{from{opacity:0;transform:translateY(4px)}}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+#assist{grid-template-columns:minmax(0,1fr)}
+#assist [hidden],#advice51[hidden]{display:none!important}
+#assist .top51,#advice51{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap}
+#city51{width:auto;min-width:125px}
+#assist :is(button,select){min-height:44px}
+#assist #understand{flex:1}
+#assist #coverage51{color:var(--mint)}
+#chat51{max-height:27dvh;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;display:grid;gap:8px}
+#chat51>div{padding:11px 14px;max-width:94%;border-radius:16px;line-height:1.5;font-size:14px;white-space:pre-line;overflow-wrap:anywhere}
+.mine51{background:var(--card);border:1px solid var(--edge);justify-self:end}
+.answer51{background:color-mix(in srgb,var(--mint) 11%,var(--surface));justify-self:start}
+#prefs51{border-top:1px solid var(--edge);padding:14px 0 0}
+#prefs51 summary{cursor:pointer;font-weight:700}
+#prefs51[open]>*+*{margin-top:14px}
+#prefs51 label{min-width:0}
+#assist #speak[aria-pressed=true]{color:#ff9999;border-color:currentColor}
+#assist .check{margin:0}
+#assist button:focus-visible{outline-offset:-3px}
+#advice51 span{width:100%}
+#advice51 button{font-size:13px;min-height:44px}
+#proposal .trip51{display:block;white-space:pre-line;width:100%;margin-top:7px;text-align:left;line-height:1.65;min-height:62px}
+#proposal .trip51:first-child{border-color:var(--mint)}
+#prefs51 .pair{row-gap:12px}

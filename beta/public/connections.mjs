@@ -358,8 +358,9 @@ export function connections(ctx){
     setMode(a.arrive?'arrive':a.time?'depart':'now')
     $('jGoal').value=a.goal
     $('jBuffer').value=a.buffer
+    if(a.speed){$('jSpeed').value=a.speed;$('jWalk').value=a.limit}
     drawPoints();reset()
-    if($('finder').reportValidity())return search()
+    if($('finder').reportValidity())return search([],a.preferred)
   }
   return {command,show,init,restore,setPoint,unfollow(){follow=false;geoPanel()},chooseTarget(){pick(points.length-1)},leave(){stamp++;pickPoint(null);stopLive();$('geoPanel').hidden=true},start(p){if(!points.length)init();points[0]=p;drawPoints();reset()}}
 }

@@ -65,6 +65,24 @@ self.onmessage=async({data:m})=>{
       await geometry(archive,{rides:results.flatMap(p=>p.rides)}, {})
       return send('journeys',results)
     }
+    if(m.type==='later'){
+      const a=n.stopIDs.get(m.from),b=n.stopIDs.get(m.to)
+      let earliest=Infinity
+      for(const {t,shift} of n.runs){
+        if(t.route.name!==m.line)continue
+        const e=t.e
+        for(let i=0;i<e.length-STEP;i+=STEP){
+          const dep=e[i+2]+shift
+          if(e[i]!==a||!(e[i+3]&1)||dep<=m.after||dep>=earliest||dep>=m.deadline)continue
+          const day=new Date(Date.parse(m.date)+shift*1000).toISOString().slice(0,10).replaceAll('-','')
+          if(m.blocked.includes(day+'/'+t.id))continue
+          for(let j=i+STEP;j<e.length;j+=STEP){
+            if(e[j]===b&&(e[j+3]&2)&&e[j+1]+shift<=m.deadline){earliest=dep;break}
+          }
+        }
+      }
+      return send('later',Number.isFinite(earliest)?earliest:null)
+    }
     if(m.type==='departures'){
       const rows=[],stop=n.stopIDs.get(m.id)
       for(const {t,shift} of n.runs){

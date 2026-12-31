@@ -1,3 +1,25 @@
+# Linienjagd 5.1 · Assist Ultra
+
+Development build in `beta/`. No deployment or data migration on a remote instance is part of this change.
+
+## Local checks
+
+Use Node 24. Run `npm test` for the account, assistant, timetable and routing suites. The test suite uses built-in SQLite, the bundled feeds and stubbed inference. Run `python3 -m http.server 8080 --directory public` for a static preview. For the optional agent, use `npm ci` followed by a **local** Wrangler runtime with `wrangler.local.jsonc` and initialize its local D1 database with `schema.sql`. This configuration omits AI and live bindings. The local client falls back to text commands. It makes no paid inference calls.
+
+## Scope
+
+- Assist supports German and English input. Try “Von Unicity nach Polo Park um 8”, select both places, compare in chat, then ask “30 Minuten später”. “Map then stats” queues separate previews. Each action requires an explicit selection. Routes come from the timetable worker. Only that worker determines times and coverage. The classic Winnipeg assistant remains available.
+- Browser dictation is user initiated, stops on cancellation, timeout or loss of visibility, and requires review before sending. Read-aloud is optional. Browser speech services can use the network. No microphone recording, transcript or GPS trail is saved by Assist. The last 12 messages remain in tab memory until reset, city change, account change or reload. The UI and spoken summaries are German.
+- An active, visible challenge can show local departure, later-service and end-window reminders. Dismiss per ride or disable under preferences. The separate live toggle controls provider requests. No background notifications. Rerouting uses the existing preview, preserved progress and original deadline.
+- Guests save preferences in IndexedDB. Account preferences use profile-scoped D1 with revision checks, export and deletion. The additive migration for an existing database is `migration-51.sql`. Deleting an account removes its preference record. No implicit profile learning.
+- Winnipeg remains the primary network. Berlin uses a five-line VBB timetable pilot inside Assist, with station-to-station journeys and published timed transfers. It does not support live, GPS, accessible routing, a map or challenge optimization. See `public/THIRD_PARTY_NOTICES.md`. Regenerate the compressed extract using `python3 berlin.py vbb.zip` with the 2026-12-23 archive. A different feed requires a calendar and attribution review. Refresh the asset manifest with `python3 manifest.py` after public changes.
+- The gateway exposes cities and calendar health, profile preferences and short-lived anonymous sessions. The optional `agent-entry.mjs` binds an AIChatAgent through a validated HTTP request. Status and complete proposals stream as NDJSON. No SDK WebSocket or remote action executor is public. Without that binding `worker.mjs` uses the same stream directly. All action previews and confirmation happen locally. No server-side conversation history.
+- One-shot consent applies to the current prompt. Local commands take priority. Unrecognized requests can fall back to Workers AI. Existing limits of four requests per minute per rate key and 120 daily model calls per instance apply. `AI_MONTHLY_CALLS` is a request ceiling, not a monetary guarantee. Zero disables inference. Real provider quality, costs, device speech and iPad Safari still need separate validation.
+
+## Historical 5.0.3 operations notes
+
+The settings below describe the previous Winnipeg release. They are not a deployment recipe for 5.1.
+
 # Linienjagd 5 · Public beta for Winnipeg
 
 Release snapshot from 31 December 2026. The Worker is named `linienjagd`. The site is accessible over HTTPS without an account. Responses ask search engines to avoid indexing this beta. The separate older sites are unaffected.

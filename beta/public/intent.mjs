@@ -10,6 +10,7 @@ export function valid(a){
   if(Object.keys(a).some(k=>!allowed.includes(k)))return false
   for(const k of ['from','to'])if(k in a && (typeof a[k]!=='string'||!a[k].trim()||a[k].length>75||!/^[-\p{L}\p{N} .,'’#&()\/]+$/u.test(a[k])))return false
   if(a.action==='route'&&!a.to)return false
+  if(a.action==='departures'&&a.from&&/^(gps|hier|here|my location|mein standort)$/i.test(a.from))return false
   if(a.day!==undefined&&!['today','tomorrow'].includes(a.day)&&!(typeof a.day==='string'&&/^20\d\d-\d\d-\d\d$/.test(a.day)))return false
   if('time' in a && !(typeof a.time==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(a.time)))return false
   if('arrive' in a && (typeof a.arrive!=='boolean'||(a.arrive&&!a.time)))return false

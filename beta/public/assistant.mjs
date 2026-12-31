@@ -1,12 +1,12 @@
 import {$,esc} from './icons.mjs'
 import {indexPlaces,unpack} from './places.mjs'
 import {local,valid,privateInput} from './intent.mjs'
-const names={map:'Netzkarte',stats:'Statistik',archive:'Archiv',planner:'Tour planen',journey:'A nach B',tour:'Challenge öffnen',account:'Konto öffnen',missed:'Verpassten Bus ersetzen',save:'Aktuelle Fahrt speichern',remaining:'Offene Linien',departures:'Abfahrten anzeigen',route:'Verbindung suchen',challenge:'Tour berechnen und speichern',light:'Helle Netzkarte',dark:'Dunkle Netzkarte'}
-const objectives={coverage:'Viele Linien',safe:'Mehr Reserve',walk:'Wenig laufen',few:'Wenig Umstiege',fast:'Zeit',balanced:'Ausgewogen'}
+export const names={map:'Netzkarte',stats:'Statistik',archive:'Archiv',planner:'Tour planen',journey:'A nach B',tour:'Challenge öffnen',account:'Konto öffnen',missed:'Verpassten Bus ersetzen',save:'Aktuelle Fahrt speichern',remaining:'Offene Linien',departures:'Abfahrten anzeigen',route:'Verbindung suchen',challenge:'Tour berechnen und speichern',light:'Helle Netzkarte',dark:'Dunkle Netzkarte'}
+export const objectives={coverage:'Viele Linien',safe:'Mehr Reserve',walk:'Wenig laufen',few:'Wenig Umstiege',fast:'Zeit',balanced:'Ausgewogen'}
 const examples=['Von Unicity nach Polo Park morgen um 08:00','Challenge ab Unicity um 06:00','Bring mich zu Walmart','Abfahrten #20245','Welche Linien fehlen mir?','Bus verpasst','Statistik']
 const gps=s=>/^(gps|hier|here|mein standort|my location|meinem standort)$/i.test(s)
 let catalog
-async function lookup(text,stops,onlyStops){
+export async function lookup(text,stops,onlyStops){
   if(gps(text)&&!onlyStops)return [{gps:true,name:'Mein Standort · Freigabe erforderlich'}]
   const q=text.replace(/^#/,'').trim()
   if(/^\d{4,6}$/.test(q))return stops.filter(p=>p.id===q)

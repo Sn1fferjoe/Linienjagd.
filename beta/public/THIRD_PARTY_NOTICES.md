@@ -134,3 +134,9 @@ The complete machine-readable data can be downloaded on this site from
 Concatenate the two binary parts in that order and decompress with gzip.
 The decoder is in [/walking.mjs](/walking.mjs). Stop positions and names come
 from Winnipeg Transit (PDDL 1.0). The pedestrian graph includes inferred access links.
+
+Berlin pilot · VBB Verkehrsverbund Berlin-Brandenburg GmbH, CC BY
+https://daten.berlin.de/datensaetze/vbb-fahrplandaten-via-gtfs
+GTFS archive dated 23 December 2026 from https://www.vbb.de/vbbgtfs
+Reduced to five lines, selected service days and timed transfers, then
+repacked by berlin.py as a compressed timetable. No live data.

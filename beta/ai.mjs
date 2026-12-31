@@ -5,13 +5,22 @@ Optional fields only for route/challenge: from, to (exact user place names or st
 "Von Unicity nach Polo Park morgen um 8 Uhr" => {"action":"route","from":"Unicity","to":"Polo Park","day":"tomorrow","time":"08:00"}
 "Ich will ab Polo Park um 7 Uhr möglichst viele Linien mit vier Minuten Umstieg fahren" => {"action":"challenge","from":"Polo Park","time":"07:00","goal":"coverage","buffer":4}
 "Welche Linien fehlen mir?" => {"action":"remaining"}`
-export async function interpret(text,env){
+const chainPrompt=prompt.replace('ONE plain JSON object','a JSON array of one to five commands in the requested order')
+  .replace('delete, multiple actions','delete')+'\nWrap single commands in an array too. For chained requests, never add actions the user did not ask for. For example: "Show my stats and then open the map" => [{"action":"stats"},{"action":"map"}]'
+export async function interpret(text,env,chain=false){
   if(privateInput(text))return null
   const day=new Date().toISOString().slice(0,10)
-  const ok=await env.DB.prepare('INSERT INTO quota(day,n) VALUES (?,1) ON CONFLICT(day) DO UPDATE SET n=n+1 WHERE n<120 RETURNING n').bind(day).first()
+  const cap=Number(env.AI_MONTHLY_CALLS??3600)
+  if(!Number.isSafeInteger(cap)||cap<=0||!env.AI)return null
+  const month=day.slice(0,7)+'-%'
+  const ok=await env.DB.prepare('INSERT INTO quota(day,n) SELECT ?,1 WHERE (SELECT COALESCE(SUM(n),0) FROM quota WHERE day LIKE ?) < ? ON CONFLICT(day) DO UPDATE SET n=n+1 WHERE n<120 RETURNING n').bind(day,month,Math.min(cap,3600)).first()
   if(!ok)return null
-  const result=await env.AI.run('@cf/mistralai/mistral-small-3.1-24b-instruct',{messages:[{role:'system',content:prompt},{role:'user',content:text}],temperature:0,max_tokens:128})
+  const result=await env.AI.run('@cf/mistralai/mistral-small-3.1-24b-instruct',{messages:[{role:'system',content:chain?chainPrompt:prompt},{role:'user',content:text}],temperature:0,max_tokens:chain?360:128})
   let value=result.response
   if(typeof value==='string')value=JSON.parse(value.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g,''))
+  if(chain){
+    const list=Array.isArray(value)?value:[value]
+    return list.length&&list.length<=5&&list.every(valid)?list:null
+  }
   return valid(value)?value:null
 }

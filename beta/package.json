@@ -1,0 +1,1 @@
+{"name":"linienjagd-assist","private":true,"scripts":{"test":"node test.mjs && node assist-test.mjs && node planner-test.mjs"},"dependencies":{"@cloudflare/ai-chat":"0.13.1","agents":"0.39.0","esbuild":"0.28.2"}}

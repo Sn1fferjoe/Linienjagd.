@@ -43,6 +43,7 @@ export function choose(p,ids=[]){
   if(onPoint){
     const set=onPoint;pickPoint(null);set(p);return
   }
+  actions.pin(p)
   const card=$('mapChoice')
   pin=L.marker(pt(p),{interactive:false,icon:L.divIcon({className:'targetPin',iconSize:[32,32],iconAnchor:[16,32],html:'<i></i>'})}).addTo(map)
   card.innerHTML='<div class="between"><div><b>'+esc(short(p.name))+'</b><small>'+esc([p.id?'#'+p.id:p.address||'Winnipeg',p.id?ids.join(' · '):''].filter(Boolean).join(' · '))+'</small></div><button data-pin="close" aria-label="Punkt schließen">'+icon('close')+'</button></div>'+
@@ -51,6 +52,7 @@ export function choose(p,ids=[]){
   card.onclick=e=>{
     const key=e.target.closest('[data-pin]')?.dataset.pin
     if(!key)return
+    if(key==='close')actions.pin(null)
     if(key!=='star')clearPin()
     if(key!=='close')actions.select(key,p)
   }

@@ -33,6 +33,10 @@ const example=await run('path',sample.options.date,{options:sample.options,plan:
 const linesRidden=new Set(example.rides.map(r=>r.route))
 console.log('Checked scheduled routes in archived sample for', sample.options.date,linesRidden.size)
 assert.equal(linesRidden.size,72)
+const firstLeg=trip.rides[0]
+const later=await run('later',date,{from:firstLeg.from.id,to:firstLeg.to.id,line:firstLeg.line,after:firstLeg.dep,deadline:86399,blocked:[]})
+assert(later>firstLeg.dep&&later<86400)
+assert.equal(await run('later',date,{from:firstLeg.from.id,to:firstLeg.to.id,line:firstLeg.line,after:firstLeg.dep,deadline:firstLeg.dep,blocked:[]}),null)
 const missed=plan.rides[1],done=[plan.rides[0].route]
 const start2=Math.max(missed.dep+1,plan.rides[0].arr+180)
 const resume={...options,done,from:missed.from.id,blocked:[missed.serviceDate+'/'+missed.trip],start:start2,duration:options.start+options.duration-start2,ms:2500}
@@ -43,6 +47,7 @@ assert(next.rides.at(-1).arr<=options.start+options.duration)
 await run('path',date,{options:resume,plan:next,verify:true})
 const full={...sample.options,date,goal:'coverage',ms:4000}
 const results=await run('run',date,{options:full})
+assert(results.some(p=>p.coverage===72))
 console.log(date,'full run',results.map(r=>[r.method,r.coverage,r.total]))
 for(const p of results)await run('path',date,{options:full,plan:p,verify:true})
 assert(!lines.some(r=>/^1(0[1-9]|1[0-2])$/.test(r.name)))

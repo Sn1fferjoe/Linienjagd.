@@ -1,3 +1,5 @@
+import {ultra,scope,hints} from './ultra.mjs'
+import {reminder} from './dialogue.mjs'
 import {assistant} from './assistant.mjs'
 import {predictions,matchRide} from './guidance.mjs'
 import {routeMotion,stage} from './motion.mjs'
@@ -22,7 +24,7 @@ $('expand').onclick=()=>{
 }
 const names=['Tour planen','Deine Challenge','Live-Tracker','Gespeicherte Touren','Von A nach B','Statistik','Winnipeg']
 // Pinned winter calendar. Older iPads may still have pre-November 2026 tzdata.
-const zone='Etc/GMT+5'
+const zone='Etc/GMT+5' // Manitoba year-round time for this feed, including older devices
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:zone})
 const localTime=()=>new Date().toLocaleTimeString('en-GB',{timeZone:zone,hour12:false})
 const nowSec=()=>seconds(localTime())
@@ -62,7 +64,7 @@ else {
   warning.textContent='Archivfahrplan · Für heute fehlen Daten. Nur Fahrten zwischen 13.12.2026 und 10.04.2027 planbar.'
   $('layout').before(warning)
 }
-let mapRequest=0
+let mapRequest=0,pinContext
 let worker,seq=0,loaded='',queue=Promise.resolve(),pending=new Map(),lines=[],stops=[],page='plan',active,view,example,selected=0,choices=[],liveStop,liveRequest=0
 let configuration={from:'20245',to:'',hub:'',excluded:[],required:[]}
 let account='',status='Auf diesem Gerät',manual=[],booted=false
@@ -72,6 +74,7 @@ function notice(text=''){
   $('mapNotice').hidden=!text;$('mapNotice').textContent=text
 }
 setupMap({
+  pin:p=>pinContext=p&&!p.gps?p:null,
   note,unfollow:()=>trips.unfollow(),
   search:()=>placePicker({modal,close,note,stops,title:'Auf der Karte suchen',select:p=>{viewPoint(p);if(p.gps)position(p)}}),
   locate:async()=>{
@@ -369,7 +372,7 @@ function drawTour(){
   const t=active,r=currentRide(),n=progress(t),total=(t.network||lines).filter(l=>!t.options.excluded.includes(l.id)).length
   el.innerHTML='<div class="between"><h2>'+n+' / '+total+' gefahren</h2>'+btn('rename','Umbenennen','quiet')+'</div><progress max="'+total+'" value="'+n+'"></progress><small id="savedState">'+esc(status)+'</small>'+
     (t.ended?'<h2>Challenge beendet</h2><p>'+t.log.length+' bestätigte Fahrten · '+n+' verschiedene Linien</p>'+btn('resume','Fortsetzen')+btn('replay','Tour abspielen','primary'):
-    (r?rideCard(r)+'<div id="alert" class="tip" role="status" hidden></div>'+btn('complete',icon('check')+'Fahrt bestätigen','primary')+'<div class="actions">'+btn('showRide','Karte')+btn('liveRide','Live')+btn('skip','Überspringen')+'</div>':'<h3>Ende der geplanten Tour</h3>')+
+    (r?rideCard(r)+'<div id="advice51" class="tip" role="status" hidden></div><div id="alert" class="tip" role="status" hidden></div>'+btn('complete',icon('check')+'Fahrt bestätigen','primary')+'<div class="actions">'+btn('showRide','Karte')+btn('liveRide','Live')+btn('skip','Überspringen')+'</div>':'<h3>Ende der geplanten Tour</h3>')+
     btn('reroute',icon('refresh')+'Bus verpasst / neu planen','wide')+
     '<div class="actions">'+(t.prev?btn('undo','Umplanung zurück'):'')+(t.cursor?btn('backRide','Zurück'):'')+btn('end','Beenden')+'</div>')+
     '<div id="board"></div><details><summary>Fahrtenverlauf · '+t.log.length+'</summary>'+t.log.map(x=>'<p>'+esc(x.line)+' · '+esc(x.from.name)+' → '+esc(x.to.name)+'</p>').join('')+'</details>'
@@ -443,10 +446,34 @@ function compare(pool,o){
     close();storeActive();renderPlan();drawTour();note('Resttour aktualisiert')
   })
 }
+let snoozed,checkId=0
+async function advise(){
+  const box=$('advice51'),r=currentRide(),t=active,seq=++checkId
+  if(!box||!r||!hints()||page!=='tour'||document.hidden||snoozed===r)return
+  const now=(Date.parse(today())-Date.parse(t.options.date))/86400000*86400+nowSec()
+  const hint=reminder(t,now)
+  box.hidden=!hint
+  if(!hint)return
+  box.replaceChildren()
+  const message=document.createElement('span')
+  message.textContent=hint.text
+  box.append(message)
+  const action=(text,fn)=>{
+    const b=document.createElement('button')
+    b.textContent=text;b.onclick=fn;box.append(b)
+  }
+  if(hint.kind!=='end')action('Resttour prüfen',()=>planAgain(r,hint.kind==='miss'?'miss':'delay'))
+  action('Ausblenden',()=>{snoozed=r;box.hidden=true})
+  if(hint.kind==='end')return
+  const later=await job('later',{date:t.options.date,from:r.from.id,to:r.to.id,line:r.line,after:r.dep,deadline:t.options.start+t.options.duration,blocked:t.options.blocked||[]}).catch(()=>undefined)
+  if(later===undefined||currentRide()!==r||page!=='tour'||document.hidden||seq!==checkId||snoozed===r)return
+  message.textContent+=later===null?' Keine spätere Fahrt derselben Linie zwischen diesen Halten im Zeitfenster gefunden.':' Weitere Planabfahrt auf dieser Strecke um '+clock(later)+'.'
+}
 let prediction
 async function warnCurrent(){
   const r=currentRide(),target=$('alert')
-  if(!r||!target||!active.started||active.ended||active.options.alerts!==true||page!=='tour')return
+  advise()
+  if(document.hidden||!r||!target||!active.started||active.ended||active.options.alerts!==true||page!=='tour')return
   if(dateAdd(active.options.date,Math.floor(r.dep/86400))!==today())return
   const minutes=Math.round((r.dep%86400-nowSec())/60)
   if(minutes>90)return
@@ -455,7 +482,7 @@ async function warnCurrent(){
   if(minutes< -15)return
   try{
     const j=await api('dep?stop='+encodeURIComponent(r.from.id))
-    if(currentRide()!==r||!target.isConnected||page!=='tour')return
+    if(document.hidden||currentRide()!==r||!target.isConnected||page!=='tour')return
     const row=matchRide(r,active.options.date,predictions(j))
     prediction=null
     if(!row){target.textContent='Keine eindeutige Live-Prognose. Es gilt der Fahrplan.';return}
@@ -470,6 +497,7 @@ async function warnCurrent(){
     }
   }catch{if(currentRide()===r)prediction=null;target.textContent='Live nicht erreichbar. Fahrplanzeiten prüfen.'}
 }
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!dialog.open)warnCurrent()})
 setInterval(()=>{if(!document.hidden&&!dialog.open)warnCurrent()},60000)
 async function openLive(s){
   mapRequest++;notice();liveStop=s
@@ -596,7 +624,7 @@ $('file').onchange=async()=>{
 }
 $('sync').onclick=async()=>{await library.sync();saves()}
 async function changeAccount(id){
-  account=id||''
+  account=id||'';pinContext=null;const prefsReady=scope(account)
   $('user').textContent=account?'Konto':'Gast'
   try{if(account)localStorage.ljProfile=id;else localStorage.removeItem('ljProfile')}catch{}
   active=null;choices=[];view=example
@@ -611,6 +639,7 @@ async function changeAccount(id){
     }catch{renderPlan(85);note('Gespeicherte Tour bitte in der Bibliothek prüfen.')}
   }else if(view)renderPlan(85)
   else for(const id of ['overview','itinerary'])$(id).replaceChildren()
+  await prefsReady
   trips.init();if(page==='tour')drawTour();if(page==='live')nextLive();saves()
 }
 function accountDialog(){
@@ -648,7 +677,7 @@ function accountDialog(){
 }
 $('profile').onclick=accountDialog
 $('findPlace').onclick=()=>{go('journey');if(booted)trips.chooseTarget()}
-$('about').onclick=()=>modal('Datenquellen','<p>Linienjagd · 5 · Assist Beta · Winnipeg Transit, GTFS vom 14.12.2026. Fahrplanzeiten können abweichen. Ohne On-Request 101–112. Die Suche liefert überprüfte Vorschläge, keine Garantie für das Optimum.</p><p>Orte und Fußwege werden auf dem Gerät gesucht. Standort nur auf Wunsch. Live-Updates enden beim Verlassen der Ansicht oder im Hintergrund. GPS-Punkte werden beim Speichern durch Haltestellen ersetzt. Zuletzt gewählte Orte und Favoriten bleiben im Browser. Die explizite Adresssuche sendet deine Eingabe an Open Data Winnipeg. Live-Abfragen senden die Haltenummer an Winnipeg Transit. Straßenkarten laden sichtbare Kacheln von OpenStreetMap.</p><p>Gasttouren liegen auf diesem Gerät. Kontotouren und der Fahrtenverlauf werden auf Cloudflare gespeichert. Sitzungen laufen nach 30 Tagen ab. Export und Löschen sind unter Gespeichert und Konto möglich.</p><a href="/info" target="_blank" rel="noopener">Datenschutz, Assist und Kontakt</a> · <a href="/LICENCE.txt">PDDL 1.0</a> · <a href="/THIRD_PARTY_NOTICES.md">Weitere Lizenzen</a><p>Orte und Wege © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, ODbL 1.0, Stand 29.12.2026. Eingänge, Querungen und Zugänglichkeit vor Ort prüfen. <a href="/places.json" download>Orte</a> · Wegenetz <a href="/walk-0.bin" download>1</a> / <a href="/walk-1.bin" download>2</a></p>')
+$('about').onclick=()=>modal('Datenquellen','<p>Linienjagd · 5.1 · Assist · Winnipeg Transit, GTFS vom 14.12.2026. Fahrplanzeiten können abweichen. Ohne On-Request 101–112. Die Suche liefert überprüfte Vorschläge, keine Garantie für das Optimum.</p><p>Orte und Fußwege werden auf dem Gerät gesucht. Standort nur auf Wunsch. Live-Updates enden beim Verlassen der Ansicht oder im Hintergrund. GPS-Punkte werden beim Speichern durch Haltestellen ersetzt. Zuletzt gewählte Orte und Favoriten bleiben im Browser. Die explizite Adresssuche sendet deine Eingabe an Open Data Winnipeg. Live-Abfragen senden die Haltenummer an Winnipeg Transit. Straßenkarten laden sichtbare Kacheln von OpenStreetMap.</p><p>Gasttouren liegen auf diesem Gerät. Kontotouren und der Fahrtenverlauf werden auf Cloudflare gespeichert. Sitzungen laufen nach 30 Tagen ab. Export und Löschen sind unter Gespeichert und Konto möglich.</p><a href="/info" target="_blank" rel="noopener">Datenschutz, Assist und Kontakt</a> · <a href="/LICENCE.txt">PDDL 1.0</a> · <a href="/THIRD_PARTY_NOTICES.md">Weitere Lizenzen</a><p>Orte und Wege © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap-Mitwirkende</a>, ODbL 1.0, Stand 29.12.2026. Eingänge, Querungen und Zugänglichkeit vor Ort prüfen. <a href="/places.json" download>Orte</a> · Wegenetz <a href="/walk-0.bin" download>1</a> / <a href="/walk-1.bin" download>2</a></p>')
 function go(k){
   if(!keys.includes(k))k='plan'
   if(!booted){location.hash=k;return}
@@ -713,9 +742,30 @@ init().catch(e=>{
   box.innerHTML='<b>Start unterbrochen</b><small>'+esc(e.message)+'</small><button id="restart43">Erneut laden</button>'
   $('restart43').onclick=()=>location.reload()
 })
-if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js?release=503',{updateViaCache:'none'}).catch(()=>{})
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js?release=510',{updateViaCache:'none'}).catch(()=>{})
 
-assistant({
+const assistContext={
+  async compare(a,from,to,report){
+    if((from.id&&from.id===to.id)||(from.lat===to.lat&&from.lon===to.lon))throw Error('Unterschiedliche Halte wählen.')
+    const options={network:version,from,to,via:[],date:a.date,at:a.time?seconds(a.time):nowSec(),goal:a.goal,
+      changes:num('changes'),speed:a.speed??num('jSpeed'),limit:a.limit??num('jWalk'),buffer:a.buffer*60,
+      arrive:!!a.arrive,accessible:$('accessible').checked,estimate:$('estimates').checked,live:false,blocked:[],reorder:false}
+    return job('journey',{date:a.date,options},p=>report(p.label))
+  },
+  seconds,pin:()=>pinContext,
+  remaining:()=>{
+    const done=new Set(active?.done||manual)
+    const open=(active?.network||lines).filter(l=>!done.has(l.id)&&!active?.options.excluded.includes(l.id))
+    return open.length?open.length+' offen · '+open.slice(0,8).map(l=>l.name).join(', ')+(open.length>8?' …':''):'Alle ausgewählten Linien sind abgehakt.'
+  },
+  summary:()=>{
+    const done=new Set(active?.done||manual)
+    const all=(active?.network||lines).filter(l=>!active?.options.excluded.includes(l.id))
+    const left=all.filter(l=>!done.has(l.id))
+    const ride=currentRide()
+    return (all.length-left.length)+' / '+all.length+' Linien'+(ride&&!active.ended?' · Nächste Fahrt '+ride.line+' um '+clock(ride.dep):'')+(pinContext?' · Kartenpunkt verfügbar':'')
+  },
+  onPrefs(){if(page==='tour')drawTour()},
   modal,close,note,locate,today,tomorrow:()=>dateAdd(today(),1),ready:()=>booted,stops:()=>stops,start:()=>configuration.from,
   storage:()=>account?'Speicherort · Konto und Gerät':'Speicherort · nur dieses Gerät',
   async execute(a,{from,to}){
@@ -726,6 +776,7 @@ assistant({
         $('date').value=a.date;$('start').value=a.time
         $('buffer').value=a.buffer;$('goal').value=a.goal
         if(a.hours)$('hours').value=a.hours
+        if(a.speed){$('speed').value=a.speed;$('limit').value=a.limit}
         await load(a.date)
         configuration.from=from.id;configuration.to=to?.id||'';configLabels()
         if($('setup').reportValidity())return calculate(settings())
@@ -755,4 +806,6 @@ assistant({
       case 'stats':case 'journey':case 'tour':return go(a.action)
     }
   }
-})
+}
+assistant(assistContext)
+ultra(assistContext)

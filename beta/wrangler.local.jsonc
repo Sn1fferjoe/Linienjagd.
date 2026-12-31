@@ -1,0 +1,18 @@
+{
+  "name":"linienjagd-assist-local",
+  "main":"agent-entry.mjs",
+  "compatibility_date":"2026-08-01",
+  "compatibility_flags":["nodejs_compat"],
+  "workers_dev":false,
+  "preview_urls":false,
+  "assets":{"directory":"./public","binding":"ASSETS","run_worker_first":true},
+  "durable_objects":{"bindings":[{"name":"ASSIST","class_name":"Assist"}]},
+  "migrations":[{"tag":"assist-v1","new_sqlite_classes":["Assist"]}],
+  "d1_databases":[{"binding":"DB","database_name":"assist-local","database_id":"00000000-0000-0000-0000-000000000000"}],
+  "ratelimits":[
+    {"name":"AUTH","namespace_id":"5031","simple":{"limit":6,"period":60}},
+    {"name":"AIRATE","namespace_id":"5032","simple":{"limit":4,"period":60}},
+    {"name":"RATE","namespace_id":"5033","simple":{"limit":120,"period":60}}
+  ],
+  "vars":{"AI_MONTHLY_CALLS":"0"}
+}
